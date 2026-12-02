@@ -1,0 +1,188 @@
+/* Sunset Coast Grand Prix — warm dusk interface. Gold on charcoal brown;
+   the road stays clear and the numbers sit at the edges. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #17100a;
+  color: #f5efe4;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+.hidden { display: none !important; }
+
+/* ---- HUD ---- */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; }
+
+.hud-corner { position: absolute; display: flex; gap: 10px; }
+.top-left { top: 16px; left: 16px; }
+.top-right { top: 16px; right: 16px; align-items: flex-start; }
+.bottom-left { bottom: 16px; left: 16px; }
+
+.chip {
+  background: rgba(24, 14, 6, 0.62);
+  border: 1px solid rgba(245, 184, 61, 0.35);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: #f5efe4;
+  font-size: 14px;
+  backdrop-filter: blur(2px);
+}
+
+.chip.big { font-size: 19px; font-weight: 800; letter-spacing: 0.02em; }
+#pos { color: #f5b83d; }
+#pos.first { background: #f5b83d; color: #17100a; border-color: #f5b83d; }
+
+.speed { text-align: right; min-width: 108px; }
+.speed #speed { font-size: 30px; font-weight: 800; color: #f5b83d; line-height: 1; }
+.speed small { font-size: 12px; color: #d8c9a8; margin-left: 4px; }
+
+.times { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.times div { display: flex; justify-content: space-between; gap: 14px; }
+.times span { color: #d8c9a8; }
+.times b { font-variant-numeric: tabular-nums; }
+
+#banner {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+#banner.show { opacity: 1; }
+#banner-title {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #f5b83d;
+  text-shadow: 0 3px 0 rgba(20, 10, 0, 0.55), 0 0 26px rgba(245, 184, 61, 0.45);
+}
+#banner-sub { font-size: 16px; color: #f5efe4; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+
+#countdown {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  font-weight: 900;
+  color: #f5b83d;
+  text-shadow: 0 6px 0 rgba(20, 10, 0, 0.5), 0 0 44px rgba(245, 184, 61, 0.5);
+}
+#countdown.go { color: #7be495; }
+
+#minimap {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  background: rgba(24, 14, 6, 0.62);
+  border: 1px solid rgba(245, 184, 61, 0.35);
+  border-radius: 10px;
+}
+
+.hint { font-size: 12.5px; color: #d8c9a8; }
+
+#mute-btn {
+  position: absolute;
+  top: 118px;
+  right: 16px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+/* ---- Overlays ---- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(46, 20, 4, 0.55), rgba(20, 10, 2, 0.78));
+  z-index: 5;
+}
+
+.panel {
+  text-align: center;
+  max-width: 560px;
+  padding: 34px 44px 30px;
+  background: rgba(28, 17, 7, 0.88);
+  border: 1px solid rgba(245, 184, 61, 0.45);
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f5b83d;
+}
+
+.panel h1 {
+  margin: 10px 0 8px;
+  font-size: 46px;
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.panel h2 { margin: 8px 0 14px; font-size: 34px; }
+
+.tagline { margin: 0 0 10px; color: #e6dcc4; font-size: 16px; line-height: 1.55; }
+.best { color: #d8c9a8; font-size: 14px; margin: 6px 0 18px; }
+
+.cta {
+  font: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  color: #17100a;
+  background: #f5b83d;
+  border: 0;
+  border-radius: 999px;
+  padding: 13px 34px;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #8a6a1f;
+}
+.cta:active { transform: translateY(3px); box-shadow: 0 3px 0 #8a6a1f; }
+
+.controls {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 20px;
+  text-align: left;
+  font-size: 14px;
+  color: #d8c9a8;
+}
+.controls b { color: #f5efe4; }
+
+#results-body { margin: 4px 0 6px; }
+.result-row {
+  display: flex;
+  gap: 14px;
+  padding: 9px 6px;
+  border-bottom: 1px solid rgba(245, 184, 61, 0.22);
+  font-size: 16px;
+  text-align: left;
+}
+.result-row:last-child { border-bottom: 0; }
+.result-row.you { color: #f5b83d; font-weight: 800; }
+.result-row .rname { flex: 1; }
