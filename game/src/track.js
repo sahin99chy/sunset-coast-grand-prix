@@ -1,0 +1,182 @@
+// track.js — the Sunset Coast circuit: its shape, its geometry and its scenery.
+// One job: know where the road is. Everything else (cars, drawing, rules)
+// asks this module: the centre line, the nearest point on it, the distance
+// from it, and where the checkpoints and decorations sit.
+
+import { mulberry32 } from './random.js';
+
+/** The road is this wide, in world units. */
+export const TRACK_WIDTH = 124;
+export const HALF_WIDTH = TRACK_WIDTH / 2;
+
+/** World bounds the camera and the scenery stay inside. */
+export const WORLD = { minX: 320, minY: 140, maxX: 2480, maxY: 1660 };
+
+/**
+ * The circuit's control points, clockwise, y down. The main straight runs
+ * east along the sea at the bottom; the start/finish line sits mid-straight
+ * so the grid queues on the straight behind it. The north side holds the
+ * Harbor Hairpin; the west side holds the Palm Esses.
+ */
+export const CONTROL_POINTS = [
+  [1300, 1450], // start / finish, mid main straight
+  [2000, 1450], // end of the main straight
+  [2280, 1100], // turn 1, right-hander
+  [2240, 620], // east straight
+  [1950, 360], // turn 2, fast sweeper
+  [1400, 320], // north straight
+  [1000, 350], // hairpin approach
+  [680, 560], // Harbor Hairpin apex
+  [720, 900], // hairpin exit
+  [1020, 1020], // Palm Esses, right
+  [760, 1180], // Palm Esses, left
+  [820, 1420], // final corner onto the straight
+  [800, 1450], // straightens onto the main straight
+];
+
+/** How many samples each spline segment is cut into. */
+const SAMPLES_PER_SEGMENT = 60;
+
+/**
+ * A closed Catmull-Rom spline through the control points, sampled into a
+ * centre line. Each sample carries its position, its tangent, its normal
+ * and its curvature (how sharply the road bends there).
+ */
+export function buildCircuit(points = CONTROL_POINTS) {
+  const n = points.length;
+  const samples = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = points[(i - 1 + n) % n];
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const p3 = points[(i + 2) % n];
+    for (let s = 0; s < SAMPLES_PER_SEGMENT; s++) {
+      const t = s / SAMPLES_PER_SEGMENT;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x = 0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t +
+        (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+        (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const y = 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t +
+        (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+        (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      samples.push({ x, y, tx: 0, ty: 0, nx: 0, ny: 0, curvature: 0 });
+    }
+  }
+  const count = samples.length;
+  for (let i = 0; i < count; i++) {
+    const prev = samples[(i - 1 + count) % count];
+    const next = samples[(i + 1) % count];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const s = samples[i];
+    s.tx = dx / len;
+    s.ty = dy / len;
+    s.nx = -s.ty;
+    s.ny = s.tx;
+  }
+  for (let i = 0; i < count; i++) {
+    const prev = samples[(i - 1 + count) % count];
+    const next = samples[(i + 1) % count];
+    const cross = prev.tx * next.ty - prev.ty * next.tx;
+    const dot = prev.tx * next.tx + prev.ty * next.ty;
+    samples[i].curvature = Math.atan2(cross, dot);
+  }
+  return { samples, count };
+}
+
+/**
+ * The nearest centre-line sample to a point. Searches a window around the
+ * hint first (a car moves a little each frame), and falls back to a full
+ * scan when the hint is stale. Returns the sample index, the distance to
+ * the centre line, and which side of it the point is on.
+ */
+export function nearestOnTrack(circuit, x, y, hint = 0) {
+  const { samples, count } = circuit;
+  let best = -1;
+  let bestDist = Infinity;
+  const probe = (i) => {
+    const s = samples[i];
+    const d = (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  };
+  const window = 48;
+  for (let k = -window; k <= window; k++) {
+    probe(((hint + k) % count + count) % count);
+  }
+  if (bestDist > 240 * 240) {
+    for (let i = 0; i < count; i++) probe(i);
+  }
+  const s = samples[best];
+  const side = Math.sign((x - s.x) * s.nx + (y - s.y) * s.ny) || 1;
+  return { index: best, distance: Math.sqrt(bestDist), side };
+}
+
+/** How far along the lap a sample index is, 0 at the start line, 1 a lap on. */
+export function lapProgress(circuit, index) {
+  return index / circuit.count;
+}
+
+/** Sample indices of the three checkpoint gates (the start line is index 0). */
+export function checkpointIndices(circuit) {
+  return [0.25, 0.5, 0.75].map((f) => Math.floor(f * circuit.count));
+}
+
+/**
+ * The scenery, placed once from a fixed seed so every load looks the same:
+ * palm trees on the grass, tyre stacks guarding the outside of the sharp
+ * corners, a grandstand over the main straight, and buoys out in the sea.
+ */
+export function makeDecorations(circuit) {
+  const next = mulberry32(7);
+  const palms = [];
+  let guard = 0;
+  while (palms.length < 84 && guard < 4000) {
+    guard++;
+    const x = 380 + next() * 2040;
+    const y = 200 + next() * 1330;
+    if (y > 1540) continue; // the sea and the sand stay clear
+    const near = nearestOnTrack(circuit, x, y, 0);
+    if (near.distance < 132) continue; // keep off the road and its verges
+    if (palms.some((p) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 52 * 52)) continue;
+    palms.push({ x, y, size: 15 + next() * 9, lean: (next() - 0.5) * 0.35 });
+  }
+
+  // Tyre stacks on the outside of the six sharpest bends.
+  const byBend = circuit.samples
+    .map((s, i) => ({ i, bend: Math.abs(s.curvature) }))
+    .sort((a, b) => b.bend - a.bend);
+  const tires = [];
+  const used = [];
+  for (const { i } of byBend) {
+    if (tires.length >= 6) break;
+    if (used.some((u) => Math.abs(u - i) < 40 || Math.abs(u - i) > circuit.count - 40)) continue;
+    used.push(i);
+    const s = circuit.samples[i];
+    const side = Math.sign(s.curvature) || 1;
+    for (let k = -1; k <= 1; k++) {
+      const at = circuit.samples[(i + k * 7 + circuit.count) % circuit.count];
+      tires.push({
+        x: at.x + at.nx * side * (HALF_WIDTH + 26),
+        y: at.y + at.ny * side * (HALF_WIDTH + 26),
+        r: 11,
+      });
+    }
+  }
+
+  const buoys = [];
+  for (let i = 0; i < 9; i++) {
+    buoys.push({ x: 480 + next() * 1900, y: 1595 + next() * 45 });
+  }
+
+  return {
+    palms,
+    tires,
+    buoys,
+    grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
+  };
+}
