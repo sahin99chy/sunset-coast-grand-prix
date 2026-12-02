@@ -1,0 +1,98 @@
+// stage.js — staged scenes for screenshots.
+// One job: put the race in a photogenic moment on demand. ?shot=start puts
+// the field on the grid under the lights, ?shot=race drops the player into
+// a drift through the Palm Esses on lap 2, ?shot=finish parks them on the
+// last straight of lap 3. A seed keeps every staged scene identical, and
+// the staged scenes are the game's own code running, not pictures.
+
+import { nearestOnTrack } from './track.js';
+import { mulberry32 } from './random.js';
+
+/** Put a car on a centre-line sample, pointed along the road, at a speed. */
+function placeAt(car, circuit, sampleIndex, lateral, speed) {
+  const s = circuit.samples[sampleIndex];
+  car.x = s.x + s.nx * lateral;
+  car.y = s.y + s.ny * lateral;
+  car.heading = Math.atan2(s.ty, s.tx);
+  car.vx = Math.cos(car.heading) * speed;
+  car.vy = Math.sin(car.heading) * speed;
+  car.nearestIndex = sampleIndex;
+  car.distance = Math.abs(lateral);
+  car.steer = 0;
+  car.drifting = false;
+  car.scraping = false;
+}
+
+/**
+ * Stage a scene. Returns what the interface should show for it: a countdown
+ * number, or a banner. The game itself is left in the staged state, frozen
+ * for the screenshot.
+ */
+export function applyStage(game, shot, seed = 7) {
+  const { circuit } = game;
+  const count = circuit.count;
+  const next = mulberry32(seed);
+
+  if (shot === 'start') {
+    game.state = 'countdown';
+    game.countdown = 0.75;
+    game.countdownStep = 1;
+    return { countdown: 2 };
+  }
+
+  if (shot === 'race') {
+    game.state = 'racing';
+    game.lap = 2;
+    game.checkpoints = [true, true, true];
+    game.raceTime = 132.5;
+    game.lapTime = 48.2;
+    const at = nearestOnTrack(circuit, 900, 1100, 0).index;
+    placeAt(game.player, circuit, at, -14, 390);
+    game.player.heading += 0.22;
+    game.player.drifting = true;
+    game.playerDistance = 2 * count + at;
+    game.playerFloor = 2;
+    game.prevIndex = at;
+    // Skid marks trailing the drift.
+    for (let i = 1; i <= 14; i++) {
+      const s = circuit.samples[(at - i * 2 + count) % count];
+      game.skids.push({
+        x1: s.x + s.nx * -10, y1: s.y + s.ny * -10,
+        x2: s.x + s.nx * -16, y2: s.y + s.ny * -16,
+        life: 0.9,
+      });
+    }
+    game.particles.push({ kind: 'smoke', x: game.player.x - 20, y: game.player.y + 10, vx: 0, vy: 0, r: 12, life: 0.8 });
+    game.particles.push({ kind: 'smoke', x: game.player.x - 34, y: game.player.y + 16, vx: 0, vy: 0, r: 15, life: 0.6 });
+    const spots = [at + 26, at - 8, at - 64];
+    game.rivals.forEach((r, i) => {
+      const idx = (spots[i] + count) % count;
+      placeAt(r.car, circuit, idx, (next() - 0.5) * 44, 360 + next() * 40);
+      r.distance = 2 * count + idx;
+      r.prevIndex = idx;
+      r.floor = 2;
+    });
+    return { banner: null };
+  }
+
+  // finish: last straight of lap 3, the line ahead, the field behind.
+  game.state = 'racing';
+  game.lap = 3;
+  game.checkpoints = [true, true, true];
+  game.raceTime = 182.3;
+  game.lapTime = 51.0;
+  const lineAt = count - 14;
+  placeAt(game.player, circuit, lineAt, 8, 520);
+  game.playerDistance = 3 * count + lineAt;
+  game.playerFloor = 3;
+  game.prevIndex = lineAt;
+  const gaps = [52, 96, 150];
+  game.rivals.forEach((r, i) => {
+    const idx = (lineAt - gaps[i] + count) % count;
+    placeAt(r.car, circuit, idx, (next() - 0.5) * 40, 470 + next() * 30);
+    r.distance = 3 * count + idx;
+    r.prevIndex = idx;
+    r.floor = 3;
+  });
+  return { banner: ['FINAL LAP', 'One lap to the flag'] };
+}
