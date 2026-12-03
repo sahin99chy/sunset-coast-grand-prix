@@ -34,10 +34,32 @@ export function applyStage(game, shot, seed = 7) {
   const next = mulberry32(seed);
 
   if (shot === 'start') {
-    game.state = 'countdown';
-    game.countdown = 0.75;
-    game.countdownStep = 1;
-    return { countdown: 2 };
+    // The GO moment, not the countdown: the race has just launched, a
+    // smoke cloud blooms behind every car on the grid, and the HUD shows
+    // GO!. Fixed offsets, no randomness, so the frame is identical every
+    // run.
+    game.state = 'racing';
+    game.raceTime = 0.2;
+    game.lapTime = 0;
+    game.countdown = 2.1;
+    game.countdownStep = 3;
+    const cars = [game.player, ...game.rivals.map((r) => r.car)];
+    for (const c of cars) {
+      const fx = Math.cos(c.heading);
+      const fy = Math.sin(c.heading);
+      for (let i = 0; i < 3; i++) {
+        game.particles.push({
+          kind: 'smoke',
+          x: c.x - fx * (18 + i * 8),
+          y: c.y - fy * (18 + i * 8),
+          vx: 0,
+          vy: 0,
+          r: 12 + i * 4,
+          life: 1.0,
+        });
+      }
+    }
+    return { countdown: 0 };
   }
 
   if (shot === 'race') {
