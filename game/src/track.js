@@ -16,7 +16,9 @@ export const WORLD = { minX: 320, minY: 140, maxX: 2480, maxY: 1660 };
  * The circuit's control points, clockwise, y down. The main straight runs
  * east along the sea at the bottom; the start/finish line sits mid-straight
  * so the grid queues on the straight behind it. The north side holds the
- * Harbor Hairpin; the west side holds the Palm Esses.
+ * Sunset Chicane (a left-right flick on the north straight) and the Harbor
+ * Hairpin; the west side holds the Palm Esses and the tight Last Hairpin
+ * onto the straight.
  */
 export const CONTROL_POINTS = [
   [1300, 1450], // start / finish, mid main straight
@@ -24,14 +26,17 @@ export const CONTROL_POINTS = [
   [2280, 1100], // turn 1, right-hander
   [2240, 620], // east straight
   [1950, 360], // turn 2, fast sweeper
-  [1400, 320], // north straight
+  [1680, 300], // north straight
+  [1480, 380], // Sunset Chicane, left
+  [1240, 300], // Sunset Chicane, right
   [1000, 350], // hairpin approach
   [680, 560], // Harbor Hairpin apex
   [720, 900], // hairpin exit
   [1020, 1020], // Palm Esses, right
   [760, 1180], // Palm Esses, left
-  [820, 1420], // final corner onto the straight
-  [800, 1450], // straightens onto the main straight
+  [600, 1250], // Last Hairpin, in
+  [620, 1390], // Last Hairpin, apex
+  [820, 1410], // Last Hairpin, out; the straight runs from here to the line
 ];
 
 /** How many samples each spline segment is cut into. */
@@ -127,9 +132,29 @@ export function checkpointIndices(circuit) {
 }
 
 /**
+ * Track features: two boost pads (cyan chevrons, a burst of speed) and two
+ * oil slicks (lose grip for a moment). Placed by lap fraction so they sit
+ * on the straights and corner exits, never in a braking zone.
+ */
+export function makeTrackFeatures(circuit) {
+  const at = (f) => Math.floor(f * circuit.count);
+  return {
+    boostPads: [
+      { index: at(0.06), side: 0 }, // main straight, just past the line
+      { index: at(0.30), side: 0 }, // east straight, after turn 1
+    ],
+    oilSlicks: [
+      { index: at(0.66), side: -30 }, // Palm Esses exit
+      { index: at(0.86), side: 28 }, // Last Hairpin exit
+    ],
+  };
+}
+
+/**
  * The scenery, placed once from a fixed seed so every load looks the same:
  * palm trees on the grass, tyre stacks guarding the outside of the sharp
- * corners, a grandstand over the main straight, and buoys out in the sea.
+ * corners, a grandstand over the main straight, buoys out in the sea, and
+ * slow clouds drifting high above the circuit.
  */
 export function makeDecorations(circuit) {
   const next = mulberry32(7);
@@ -173,10 +198,23 @@ export function makeDecorations(circuit) {
     buoys.push({ x: 480 + next() * 1900, y: 1595 + next() * 45 });
   }
 
+  // Clouds drift slowly across the sky, each with its own speed and size.
+  const clouds = [];
+  for (let i = 0; i < 7; i++) {
+    clouds.push({
+      x: 420 + next() * 2000,
+      y: 180 + next() * 1250,
+      r: 90 + next() * 90,
+      speed: 6 + next() * 10,
+      alpha: 0.10 + next() * 0.08,
+    });
+  }
+
   return {
     palms,
     tires,
     buoys,
+    clouds,
     grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
   };
 }
