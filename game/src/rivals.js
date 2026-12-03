@@ -1,4 +1,4 @@
-// rivals.js — the three rival drivers.
+// rivals.js — the nine rival drivers.
 // One job: race the player. Each rival has a name, a colour, a number and a
 // pace of their own, follows the racing line, brakes for the corners, and
 // stays in the fight with a gentle rubber band so the field stays close for
@@ -15,12 +15,14 @@ export const RIVALS = [
   { name: 'Tomas Lindqvist', number: 9, color: '#ff8c1a', dark: '#8f4a08', skill: 0.93, weave: 0.023, phase: 5.6 },
   { name: 'Ana Duarte', number: 33, color: '#2ee6a8', dark: '#0f7a58', skill: 0.91, weave: 0.019, phase: 3.3 },
   { name: 'Felix Brandt', number: 17, color: '#ff5c5c', dark: '#8f2020', skill: 0.89, weave: 0.022, phase: 0.9 },
+  { name: 'Nico Vidal', number: 5, color: '#3a7bff', dark: '#1e4a9f', skill: 0.87, weave: 0.02, phase: 5.1 },
+  { name: 'Lena Moreau', number: 27, color: '#e8e8e8', dark: '#8f8f8f', skill: 0.85, weave: 0.024, phase: 1.2 },
 ];
 
-/** A rival on the grid, `slot` places 0..6 ahead of the player. */
+/** A rival on the grid, `slot` places 0..8 ahead of the player. */
 export function createRival(circuit, def, slot) {
   const count = circuit.count;
-  const startIndex = (count - 8 - slot * 8 + count) % count;
+  const startIndex = (count - 8 - slot * 6 + count) % count;
   const car = createCar(circuit, startIndex, slot % 2 === 0 ? -28 : 28);
   return { ...def, car, offset: 0, targetSpeed: 0 };
 }
