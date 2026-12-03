@@ -20,6 +20,39 @@ export const PLAYER_NAME = 'You';
 
 const BEST_KEY = 'sunset-coast-best-lap';
 
+/** Race radio: the drivers and the pit wall talk while the race runs.
+ * An event line (overtake, fastest lap, final lap, lights out) shows for
+ * a few seconds, then the idle banter rotates every 4 s. The idle line is
+ * a pure function of raceTime, so a staged frozen frame is deterministic. */
+export const RADIO_BANTER = [
+  'KOFI ADE: Catch me if you can.',
+  'MARA VOSS: The chicane is mine.',
+  'PIT WALL: Boost ready. Use it on the straight.',
+  'JUNO PARK: Nice line through the Esses.',
+  'COMMENTARY: The gold car is on a charge.',
+  'LENA MOREAU: I see you in my mirrors.',
+  'NICO VIDAL: Not today, gold.',
+  'SOFIA REYES: The tunnel is my corner.',
+  'TOMAS LINDQVIST: Draft me and I will block you.',
+  'ANA DUARTE: Smooth is fast.',
+  'FELIX BRANDT: Oil on the hairpin. Careful.',
+  'INES COSTA: The bridge is where I pass.',
+];
+
+/** Show an event radio line for `seconds` of race time. */
+export function setRadio(game, line, seconds = 4) {
+  game.radio = line;
+  game.radioUntil = game.raceTime + seconds;
+}
+
+/** The radio line to show now: the event line while it is fresh, else
+ * the idle banter rotating every 4 s. */
+export function radioLine(game) {
+  if (game.raceTime < game.radioUntil) return game.radio;
+  const idx = Math.floor(game.raceTime / 4) % RADIO_BANTER.length;
+  return RADIO_BANTER[idx];
+}
+
 function readBest() {
   try {
     const v = Number(window.localStorage.getItem(BEST_KEY));
@@ -74,6 +107,10 @@ export function createGame() {
     // v7: drafting is exposed so the renderer and HUD can show it.
     drafting: false,
     draftTarget: null,
+    // v8: race radio — an event line plus a freshness deadline; the idle
+    // banter rotates off raceTime (see radioLine).
+    radio: '',
+    radioUntil: 0,
     finished: false,
     results: null,
     playerDistance: 0,
@@ -186,6 +223,8 @@ export function startRace(game, audio) {
   game.state = 'countdown';
   game.countdown = 0;
   game.countdownStep = -1;
+  game.radio = 'PIT WALL: Lights out. Go, go, go!';
+  game.radioUntil = 3;
   game.sectorStart = 0;
   game.currentSector = 1;
   game.lastSector = null;
@@ -380,6 +419,7 @@ export function updateGame(game, input, audio, dt) {
       if (game.bestLap === null || game.lapTime < game.bestLap) {
         game.bestLap = game.lapTime;
         game.newBestLap = true;
+        setRadio(game, 'COMMENTARY: Fastest lap of the race.', 4);
         writeBest(game.lapTime);
       }
       game.lapTime = 0;
@@ -393,7 +433,10 @@ export function updateGame(game, input, audio, dt) {
       game.checkpoints = [false, false, false];
       // The final lap: the crowd roars as the banner goes up, on top of
       // the fireworks and the dusk the third lap already brings.
-      if (game.lap === 3 && audio) audio.roar();
+      if (game.lap === 3) {
+        setRadio(game, 'PIT WALL: Last lap. Everything you have.', 5);
+        if (audio) audio.roar();
+      }
     }
   }
 
@@ -503,6 +546,12 @@ export function hudState(game) {
     cars: order.map((e) => ({ x: e.car.x, y: e.car.y, color: e.color, player: e.player })),
     order: order.map((e, i) => ({ name: e.name, number: e.number, color: e.color, player: e.player, gap: i === 0 ? null : Math.max(0, (order[i - 1].distance - e.distance) / 620) })),
     gapAhead,
+    // A battle is on when the race is underway and the player is within
+    // half a second of the car ahead and not already leading: the HUD
+    // shows which place is at stake. Not at GO, when the grid is still
+    // bumper to bumper and no fight has started.
+    battleFor: game.raceTime > 3 && playerIndex > 0 && gapAhead > 0 && gapAhead < 0.5 ? playerIndex + 1 : null,
+    radio: radioLine(game),
     sector: game.currentSector,
     lastSector: game.lastSector,
     features: game.features,
