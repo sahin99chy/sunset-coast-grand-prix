@@ -1,8 +1,8 @@
-// rivals.js — the nine rival drivers.
+// rivals.js — the eleven rival drivers.
 // One job: race the player. Each rival has a name, a colour, a number and a
-// pace of their own, follows the racing line, brakes for the corners, and
-// stays in the fight with a gentle rubber band so the field stays close for
-// a whole race.
+// pace of their own, follows the racing line, brakes for the corners, pulls
+// out to pass on the straights, and stays in the fight with a gentle
+// rubber band so the field stays close for a whole race.
 
 import { createCar, updateCar, forwardSpeed } from './car.js';
 
@@ -17,14 +17,25 @@ export const RIVALS = [
   { name: 'Felix Brandt', number: 17, color: '#ff5c5c', dark: '#8f2020', skill: 0.89, weave: 0.022, phase: 0.9 },
   { name: 'Nico Vidal', number: 5, color: '#3a7bff', dark: '#1e4a9f', skill: 0.87, weave: 0.02, phase: 5.1 },
   { name: 'Lena Moreau', number: 27, color: '#e8e8e8', dark: '#8f8f8f', skill: 0.85, weave: 0.024, phase: 1.2 },
+  { name: 'Ines Costa', number: 21, color: '#c44ae8', dark: '#7a2a8f', skill: 0.83, weave: 0.02, phase: 2.2 },
+  { name: 'Omar Haddad', number: 63, color: '#3a9f5c', dark: '#1e5c34', skill: 0.81, weave: 0.026, phase: 4.8 },
 ];
 
-/** A rival on the grid, `slot` places 0..8 ahead of the player. */
+/** A rival on the grid, `slot` places 0..10 ahead of the player. Spacing
+ * is 5 samples so all twelve cars sit on the main straight (grid-check-v5:
+ * minTx 0.9944, same as v4's 10-car layout). */
 export function createRival(circuit, def, slot) {
   const count = circuit.count;
-  const startIndex = (count - 8 - slot * 6 + count) % count;
+  const startIndex = (count - 8 - slot * 5 + count) % count;
   const car = createCar(circuit, startIndex, slot % 2 === 0 ? -28 : 28);
   return { ...def, car, offset: 0, targetSpeed: 0 };
+}
+
+/** A car's lateral offset from the centre line, signed by the road normal. */
+function lateralOf(car, circuit) {
+  const s = circuit.samples[car.nearestIndex];
+  const side = Math.sign((car.x - s.x) * s.nx + (car.y - s.y) * s.ny) || 1;
+  return side * car.distance;
 }
 
 /**
@@ -32,9 +43,11 @@ export function createRival(circuit, def, slot) {
  * The line is a real racing line now: the aim point shifts toward the
  * inside of the corner ahead (signed curvature over the next 20 samples)
  * and back toward the centre on the exit, on top of each driver's own
- * weave. A boost pad inside the lookahead pulls the line toward it.
+ * weave. A boost pad inside the lookahead pulls the line toward it. On a
+ * straight, a rival closing on a car ahead pulls to the open side and
+ * tries a pass instead of sitting in its wake.
  */
-function aimPoint(rival, circuit, features) {
+function aimPoint(rival, circuit, features, field) {
   const car = rival.car;
   const speed = Math.abs(forwardSpeed(car));
   const lookahead = Math.round(10 + speed * 0.045);
@@ -59,7 +72,29 @@ function aimPoint(rival, circuit, features) {
       }
     }
   }
-  const lateral = Math.max(-48, Math.min(48, sway + lineShift + padBias));
+  let lateral = Math.max(-48, Math.min(48, sway + lineShift + padBias));
+  // Overtake: on a straight, at speed, with a car just ahead in the same
+  // lane, pull to the open side. The shift stays on the road (clamped
+  // above) and only fires when the gap is small, so the field jostles
+  // without swerving across the track.
+  if (field && speed > 320 && Math.abs(at.curvature) < 0.02) {
+    let best = null;
+    let bestD = 26;
+    for (const other of field) {
+      if (other === car) continue;
+      const d = (other.nearestIndex - car.nearestIndex + count) % count;
+      if (d <= 0 || d >= bestD) continue;
+      const latDiff = Math.abs(lateralOf(other, circuit) - lateral);
+      if (latDiff > 44) continue;
+      best = other;
+      bestD = d;
+    }
+    if (best) {
+      const otherLat = lateralOf(best, circuit);
+      const shift = lateral >= otherLat ? 30 : -30;
+      lateral = Math.max(-48, Math.min(48, lateral + shift));
+    }
+  }
   return {
     x: at.x + at.nx * lateral,
     y: at.y + at.ny * lateral,
@@ -79,9 +114,9 @@ function angleDifference(a, b) {
  * corners, and gets a small pace nudge when the player pulls away or
  * drops back, so the race never spreads out into a procession.
  */
-export function updateRival(rival, circuit, dt, playerLapProgress, features) {
+export function updateRival(rival, circuit, dt, playerLapProgress, features, field) {
   const car = rival.car;
-  const aim = aimPoint(rival, circuit, features);
+  const aim = aimPoint(rival, circuit, features, field);
   const want = Math.atan2(aim.y - car.y, aim.x - car.x);
   const turn = angleDifference(want, car.heading);
 
