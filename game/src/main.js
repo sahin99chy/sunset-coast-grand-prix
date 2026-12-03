@@ -3,7 +3,7 @@
 // frame loop, the menus, and the staged screenshot scenes. The racing
 // itself lives in game.js; this file only runs it.
 
-import { createGame, startRace, updateGame, hudState, TOTAL_LAPS } from './game.js';
+import { createGame, startRace, updateGame, hudState, setRadio, TOTAL_LAPS } from './game.js';
 import { createHud } from './hud.js';
 import { renderWorld } from './render.js';
 import { createAudio } from './audio.js';
@@ -175,6 +175,7 @@ function frame(now) {
       game.overtakes++;
       hud.slam('OVERTAKE!', `P${st.position}`);
       hud.posFlash();
+      setRadio(game, `COMMENTARY: Overtake! P${st.position} for the gold car.`, 4);
       audio.overtake();
     }
     lastPos = st.position;
