@@ -233,12 +233,53 @@ html, body {
 #results-body { margin: 4px 0 6px; }
 .result-row {
   display: flex;
-  gap: 14px;
-  padding: 9px 6px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px;
   border-bottom: 1px solid rgba(245, 184, 61, 0.22);
-  font-size: 16px;
+  font-size: 14px;
   text-align: left;
 }
 .result-row:last-child { border-bottom: 0; }
 .result-row.you { color: #f5b83d; font-weight: 800; }
 .result-row .rname { flex: 1; }
+
+/* Results podium: the top three on steps, tallest in the middle. */
+#podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  margin: 2px 0 10px;
+}
+.podium-spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 104px;
+  padding: 8px 10px 7px;
+  background: rgba(245, 184, 61, 0.08);
+  border: 1px solid rgba(245, 184, 61, 0.28);
+  border-radius: 10px;
+}
+.podium-spot.p1 { padding-top: 14px; border-color: rgba(245, 184, 61, 0.65); }
+.podium-spot.p2 { padding-top: 9px; }
+.podium-spot.p3 { padding-top: 5px; }
+.podium-spot.you { color: #f5b83d; }
+.podium-medal {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: #17100a;
+}
+.podium-name { font-weight: 700; font-size: 14px; }
+.podium-num { color: #d8c9a8; font-size: 12px; }
+#results-stats { margin: 2px 0 2px; }
+#results .panel { padding: 20px 36px 18px; }
+#results h2 { margin: 4px 0 8px; font-size: 30px; }
