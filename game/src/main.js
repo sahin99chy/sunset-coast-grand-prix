@@ -77,10 +77,31 @@ function showHud(show) {
   hudBar.classList.toggle('hidden', !show);
 }
 
+function clearConfetti() {
+  document.querySelectorAll('#results .confetti-piece').forEach((el) => el.remove());
+}
+
+/** CSS-only confetti over the results when the player wins. */
+function spawnConfetti() {
+  const overlay = document.getElementById('results');
+  const colors = ['#f5b83d', '#e84a8a', '#19c2b8', '#f5f1e6', '#a8d420', '#ff8c1a', '#7a5cff', '#2ee6a8'];
+  for (let i = 0; i < 36; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDelay = `${(Math.random() * 0.9).toFixed(2)}s`;
+    piece.style.animationDuration = `${(2.2 + Math.random() * 1.2).toFixed(2)}s`;
+    overlay.appendChild(piece);
+  }
+  setTimeout(clearConfetti, 4500);
+}
+
 function begin() {
   audio.ensure();
   hud.hideMenu();
   hud.hideResults();
+  clearConfetti();
   resultsShown = false;
   lastLap = 1;
   showHud(true);
@@ -90,6 +111,7 @@ function begin() {
 function restart() {
   hud.hideResults();
   hud.showPause(false);
+  clearConfetti();
   resultsShown = false;
   lastLap = 1;
   showHud(true);
@@ -125,12 +147,18 @@ function frame(now) {
         if (game.lap === 2) hud.banner('LAP 2', 'Keep pushing');
         if (game.lap === 3) hud.banner('FINAL LAP', 'One lap to the flag');
       }
+      // A new best lap beats the lap banner: it is the rarer moment.
+      if (game.newBestLap) {
+        game.newBestLap = false;
+        hud.banner('FASTEST LAP', `New best ${formatLap(game.bestLap)}`);
+      }
     }
   }
   if (game.state === 'finished' && game.results && !resultsShown) {
     resultsShown = true;
     const rows = game.results.rows.map((r) => ({ ...r, time: formatLap(r.time) }));
     hud.showResults(rows, game.results.totalTime, game.results.bestLap);
+    if (game.results.rows[0] && game.results.rows[0].player) spawnConfetti();
     lastLap = 1;
   }
   hud.update(hudState(game));
