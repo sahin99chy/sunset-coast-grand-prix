@@ -92,6 +92,28 @@ html, body {
 .draft { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #8a7a5e; border-color: rgba(245, 184, 61, 0.15); }
 .draft.on { color: #f5b83d; border-color: #f5b83d; animation: boost-pulse 0.7s ease-in-out infinite alternate; }
 
+/* Battle chip: which place is at stake, when the player is within half a
+   second of the car ahead. Red, pulsing, so a fight for position reads. */
+.battle { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #ff5c5c; border-color: rgba(255, 92, 92, 0.55); animation: boost-pulse 0.5s ease-in-out infinite alternate; }
+
+/* Race-radio ticker: the drivers and the pit wall talk, bottom centre,
+   like a broadcast ticker, above the hint chip and clear of the minimap.
+   One line, gold, so it reads in a screenshot. */
+#radio {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 520px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #f5b83d;
+}
+
 .times { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .times div { display: flex; justify-content: space-between; gap: 14px; }
 .times span { color: #d8c9a8; }
