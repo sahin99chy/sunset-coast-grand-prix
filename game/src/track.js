@@ -155,6 +155,39 @@ export function makeTrackFeatures(circuit) {
     // The tunnel: a roof frame over the north straight, lap fractions
     // 0.37-0.43. Cars stay visible under it; it is never a cover.
     tunnel: { start: at(0.37), end: at(0.43) },
+    // The coastal bridge: the east straight (lap fractions 0.13-0.175)
+    // crosses a lagoon on a bridge deck. Render-only: the road geometry
+    // never changes, so the physics and the autopilot are untouched.
+    bridge: bridgeGeometry(circuit),
+  };
+}
+
+/**
+ * The lagoon the east straight crosses, and the bridge deck over it. The
+ * lagoon is an axis-aligned water ellipse whose eastern edge the road runs
+ * through: its centre is offset 220 from the road along the sample normal
+ * (west, infield), so the east grandstand stays on dry land. rx is the
+ * perpendicular extent, ry the along-track extent.
+ */
+export function bridgeGeometry(circuit) {
+  const at = (f) => Math.floor(f * circuit.count);
+  const start = at(0.13);
+  const end = at(0.175);
+  const midIndex = Math.floor((start + end) / 2);
+  const mid = circuit.samples[midIndex];
+  // The lagoon sits to the west (infield) of the road: its centre is
+  // offset from the road by 160 along the sample normal (west), so the
+  // road crosses the lagoon's eastern half and water shows on both sides
+  // of the deck, while the east grandstand stays on dry land. rx is the
+  // perpendicular extent, ry the along-track extent.
+  return {
+    start,
+    end,
+    midIndex,
+    cx: mid.x - mid.nx * 160,
+    cy: mid.y - mid.ny * 160,
+    rx: 260,
+    ry: 185,
   };
 }
 
@@ -166,6 +199,7 @@ export function makeTrackFeatures(circuit) {
  */
 export function makeDecorations(circuit) {
   const next = mulberry32(7);
+  const bridge = bridgeGeometry(circuit);
   const palms = [];
   let guard = 0;
   while (palms.length < 84 && guard < 4000) {
@@ -175,6 +209,10 @@ export function makeDecorations(circuit) {
     if (y > 1540) continue; // the sea and the sand stay clear
     const near = nearestOnTrack(circuit, x, y, 0);
     if (near.distance < 132) continue; // keep off the road and its verges
+    // The bridge lagoon stays clear of palms, with a small margin.
+    const bx = (x - bridge.cx) / bridge.rx;
+    const by = (y - bridge.cy) / bridge.ry;
+    if (bx * bx + by * by < 1.15) continue;
     if (palms.some((p) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 52 * 52)) continue;
     palms.push({ x, y, size: 15 + next() * 9, lean: (next() - 0.5) * 0.35 });
   }
@@ -233,6 +271,17 @@ export function makeDecorations(circuit) {
   // The blimp, drifting over the infield like the clouds.
   const blimp = { x: 1450, y: 820, r: 62, speed: 6 };
 
+  // Birds drifting across the sky, wings oscillating as they go.
+  const birds = [];
+  for (let i = 0; i < 5; i++) {
+    birds.push({
+      x: 500 + next() * 1900,
+      y: 300 + next() * 900,
+      speed: 20 + next() * 25,
+      phase: next() * 6.28,
+    });
+  }
+
   return {
     palms,
     tires,
@@ -240,6 +289,7 @@ export function makeDecorations(circuit) {
     clouds,
     yachts,
     blimp,
+    birds,
     grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
     // Second stand on the east straight, by turn 1: 28 fans in 2 rows.
     grandstand2: { x: 2352, y: 640, w: 46, h: 300, vertical: true, rows: 2, cols: 14 },
