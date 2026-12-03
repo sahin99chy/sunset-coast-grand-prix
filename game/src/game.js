@@ -71,6 +71,9 @@ export function createGame() {
     boosts: 0,
     rivalBoosts: 0,
     boostKeyPrev: false,
+    // v7: drafting is exposed so the renderer and HUD can show it.
+    drafting: false,
+    draftTarget: null,
     finished: false,
     results: null,
     playerDistance: 0,
@@ -205,6 +208,31 @@ export function playerPosition(game) {
 }
 
 /**
+ * The GO launch burst: three smoke puffs behind every car on the grid,
+ * and a shake. Called when the countdown hits GO, and mirrored by the
+ * staged start shot so the frozen frame catches the same cloud.
+ */
+export function launchBurst(game) {
+  const cars = [game.player, ...game.rivals.map((r) => r.car)];
+  for (const c of cars) {
+    const fx = Math.cos(c.heading);
+    const fy = Math.sin(c.heading);
+    for (let i = 0; i < 3; i++) {
+      game.particles.push({
+        kind: 'smoke',
+        x: c.x - fx * (18 + i * 8) + (Math.random() - 0.5) * 10,
+        y: c.y - fy * (18 + i * 8) + (Math.random() - 0.5) * 10,
+        vx: -fx * 40,
+        vy: -fy * 40,
+        r: 9 + Math.random() * 6,
+        life: 0.9,
+      });
+    }
+  }
+  game.shake = Math.max(game.shake, 8);
+}
+
+/**
  * One frame. `input` is the keys, `audio` the synth. Handles the countdown,
  * the racing, the lap and checkpoint rules, the finish and the effects.
  */
@@ -219,6 +247,9 @@ export function updateGame(game, input, audio, dt) {
     if (game.countdown >= 2.1) {
       game.state = 'racing';
       if (audio) audio.beep(true);
+      // GO launch: a smoke burst behind every car on the grid and a
+      // shake, so the start explodes instead of just rolling away.
+      launchBurst(game);
     }
     return { lights: 3 - step };
   }
@@ -241,7 +272,13 @@ export function updateGame(game, input, audio, dt) {
   // The boost meter: slow passive fill, a faster fill from drafting
   // (within 14 samples of the car ahead and close in the world), and
   // +35 from a pad. Shift fires it, edge-based, only when it is full.
+  // Drafting is also exposed on the game (game.drafting, game.draftTarget)
+  // so the renderer can show wind streaks and the HUD can light a chip:
+  // the mechanic was invisible before, and a hidden mechanic is not a
+  // spectacle.
   player.boostMeter = Math.min(100, player.boostMeter + 2 * dt);
+  game.drafting = false;
+  game.draftTarget = null;
   {
     const order = raceOrder(game);
     const pi = order.findIndex((e) => e.player);
@@ -252,6 +289,8 @@ export function updateGame(game, input, audio, dt) {
       const dy = ahead.car.y - player.y;
       if (gap > 0 && gap < 14 && dx * dx + dy * dy < 90 * 90) {
         player.boostMeter = Math.min(100, player.boostMeter + 10 * dt);
+        game.drafting = true;
+        game.draftTarget = ahead.car;
       }
     }
   }
@@ -469,6 +508,8 @@ export function hudState(game) {
     features: game.features,
     boostMeter: game.player.boostMeter,
     boosting: game.player.boosting,
+    drafting: !!game.drafting,
+    draftTarget: game.draftTarget ? { x: game.draftTarget.x, y: game.draftTarget.y } : null,
     raceTimeMs: game.raceTime,
   };
 }
