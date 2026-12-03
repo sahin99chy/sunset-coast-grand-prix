@@ -23,6 +23,9 @@ export function createHud(doc) {
   const raceTimeEl = el('race-time');
   const lapTimeEl = el('lap-time');
   const bestEl = el('best-lap');
+  const gapEl = el('gap');
+  const sectorEl = el('sector');
+  const towerEl = el('tower');
   const bannerEl = el('banner');
   const bannerTitle = el('banner-title');
   const bannerSub = el('banner-sub');
@@ -85,6 +88,11 @@ export function createHud(doc) {
       raceTimeEl.textContent = formatTime(state.raceTime);
       lapTimeEl.textContent = formatTime(state.lapTime);
       bestEl.textContent = state.bestLap ? formatTime(state.bestLap) : '--:--.-';
+      gapEl.textContent = state.gapAhead > 0 ? `+${state.gapAhead.toFixed(1)}s` : '---';
+      sectorEl.textContent = `S${state.sector}${state.lastSector ? ` ${formatTime(state.lastSector)}` : ''}`;
+      towerEl.innerHTML = state.order
+        .map((e, i) => `<div class="tower-row ${e.player ? 'you' : ''}"><span class="tower-pos">P${i + 1}</span><span class="tower-dot" style="background:${e.color}"></span><span class="tower-name">${e.name}</span><span class="tower-num">#${e.number}</span></div>`)
+        .join('');
       drawMinimap(state.circuit, state.cars);
     },
 
