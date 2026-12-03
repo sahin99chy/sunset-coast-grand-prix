@@ -87,6 +87,11 @@ html, body {
   to { opacity: 0.55; }
 }
 
+/* Drafting chip: dim while the player is in clean air, lit gold and
+   pulsing while tucked in a rival's slipstream. */
+.draft { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #8a7a5e; border-color: rgba(245, 184, 61, 0.15); }
+.draft.on { color: #f5b83d; border-color: #f5b83d; animation: boost-pulse 0.7s ease-in-out infinite alternate; }
+
 .times { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .times div { display: flex; justify-content: space-between; gap: 14px; }
 .times span { color: #d8c9a8; }
