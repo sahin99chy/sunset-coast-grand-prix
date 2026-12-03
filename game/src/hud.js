@@ -30,6 +30,8 @@ export function createHud(doc) {
   const bannerTitle = el('banner-title');
   const bannerSub = el('banner-sub');
   const countEl = el('countdown');
+  const lightsEl = el('lights');
+  const lightDots = lightsEl ? [...lightsEl.querySelectorAll('.light-dot')] : [];
   const menuEl = el('menu');
   const menuBestEl = el('menu-best');
   const resultsEl = el('results');
@@ -79,6 +81,30 @@ export function createHud(doc) {
     };
     tick(0);
     for (const f of [0.25, 0.5, 0.75]) tick(Math.floor(f * circuit.count));
+    // Tunnel stretch (lap fractions 0.37-0.43) as a darker segment, and a
+    // gold diamond at the start line for the gantry.
+    if (features && features.tunnel) {
+      mapCtx.strokeStyle = '#2a2e35';
+      mapCtx.lineWidth = 5;
+      mapCtx.beginPath();
+      for (let i = features.tunnel.start; i <= features.tunnel.end; i++) {
+        const x = px(i % circuit.count);
+        const y = py(i % circuit.count);
+        if (i === features.tunnel.start) mapCtx.moveTo(x, y);
+        else mapCtx.lineTo(x, y);
+      }
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#e8b13c';
+      const gx = px(0);
+      const gy = py(0);
+      mapCtx.beginPath();
+      mapCtx.moveTo(gx, gy - 5);
+      mapCtx.lineTo(gx + 5, gy);
+      mapCtx.lineTo(gx, gy + 5);
+      mapCtx.lineTo(gx - 5, gy);
+      mapCtx.closePath();
+      mapCtx.fill();
+    }
     // Boost pads as cyan dots on the outline.
     if (features) {
       mapCtx.fillStyle = '#29e6ff';
@@ -114,7 +140,7 @@ export function createHud(doc) {
       gapEl.textContent = state.gapAhead > 0 ? `+${state.gapAhead.toFixed(1)}s` : '---';
       sectorEl.textContent = `S${state.sector}${state.lastSector ? ` ${formatTime(state.lastSector)}` : ''}`;
       towerEl.innerHTML = state.order
-        .map((e, i) => `<div class="tower-row ${e.player ? 'you' : ''}"><span class="tower-pos">P${i + 1}</span><span class="tower-dot" style="background:${e.color}"></span><span class="tower-name">${e.name}</span><span class="tower-num">#${e.number}</span></div>`)
+        .map((e, i) => `<div class="tower-row ${e.player ? 'you' : ''}"><span class="tower-pos">P${i + 1}</span><span class="tower-dot" style="background:${e.color}"></span><span class="tower-name">${e.name}</span><span class="tower-num">#${e.number}</span><span class="tower-gap">${e.gap === null || e.gap === undefined ? '—' : `+${e.gap.toFixed(1)}s`}</span></div>`)
         .join('');
       drawMinimap(state.circuit, state.cars, state.features, state.raceTimeMs);
     },
@@ -132,7 +158,8 @@ export function createHud(doc) {
       bannerEl.classList.add('hidden');
     },
 
-    /** The 3-2-1-GO lights. Pass 0 for GO. */
+    /** The 3-2-1-GO lights. Pass 0 for GO. The red light dots light one
+     * per countdown step (lit count = step, all out at GO). */
     countdown(n) {
       if (n === 0) {
         countEl.textContent = 'GO!';
@@ -142,9 +169,13 @@ export function createHud(doc) {
         countEl.className = '';
       }
       countEl.classList.remove('hidden');
+      const lit = n === 0 ? 0 : 3 - n;
+      lightDots.forEach((d, i) => d.classList.toggle('lit', i < lit));
+      if (lightsEl) lightsEl.classList.remove('hidden');
     },
     hideCountdown() {
       countEl.classList.add('hidden');
+      if (lightsEl) lightsEl.classList.add('hidden');
     },
 
     showMenu(bestLap) {
