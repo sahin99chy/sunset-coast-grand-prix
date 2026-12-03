@@ -11,12 +11,14 @@ export const RIVALS = [
   { name: 'Kofi Ade', number: 23, color: '#a8d420', dark: '#5c7a08', skill: 1.0, weave: 0.021, phase: 1.7 },
   { name: 'Mara Voss', number: 7, color: '#19c2b8', dark: '#0a6e68', skill: 0.99, weave: 0.017, phase: 4.2 },
   { name: 'Juno Park', number: 12, color: '#e84a8a', dark: '#8f2352', skill: 0.97, weave: 0.025, phase: 0.4 },
+  { name: 'Sofia Reyes', number: 44, color: '#7a5cff', dark: '#3d2a8f', skill: 0.95, weave: 0.019, phase: 2.9 },
+  { name: 'Tomas Lindqvist', number: 9, color: '#ff8c1a', dark: '#8f4a08', skill: 0.93, weave: 0.023, phase: 5.6 },
 ];
 
-/** A rival on the grid, `slot` places 0..2 ahead of the player. */
+/** A rival on the grid, `slot` places 0..4 ahead of the player. */
 export function createRival(circuit, def, slot) {
   const count = circuit.count;
-  const startIndex = (count - 10 - slot * 14 + count) % count;
+  const startIndex = (count - 10 - slot * 10 + count) % count;
   const car = createCar(circuit, startIndex, slot % 2 === 0 ? -28 : 28);
   return { ...def, car, offset: 0, targetSpeed: 0 };
 }
