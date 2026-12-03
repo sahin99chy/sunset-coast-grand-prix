@@ -35,13 +35,14 @@ fitCanvas();
 window.addEventListener('resize', fitCanvas);
 
 /** The keys, held down or not. */
-const keys = { up: false, down: false, left: false, right: false, handbrake: false };
+const keys = { up: false, down: false, left: false, right: false, handbrake: false, boost: false };
 const KEYMAP = {
   ArrowUp: 'up', KeyW: 'up',
   ArrowDown: 'down', KeyS: 'down',
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
   Space: 'handbrake',
+  ShiftLeft: 'boost', ShiftRight: 'boost',
 };
 window.addEventListener('keydown', (e) => {
   if (KEYMAP[e.code] !== undefined) {
@@ -104,6 +105,7 @@ function begin() {
   clearConfetti();
   resultsShown = false;
   lastLap = 1;
+  lastPos = 12;
   showHud(true);
   startRace(game, audio);
 }
@@ -114,6 +116,7 @@ function restart() {
   clearConfetti();
   resultsShown = false;
   lastLap = 1;
+  lastPos = 12;
   showHud(true);
   startRace(game, audio);
 }
@@ -131,6 +134,7 @@ function togglePause() {
 }
 
 let lastLap = 1;
+let lastPos = 12;
 let lastTime = performance.now();
 let resultsShown = false;
 
@@ -161,7 +165,20 @@ function frame(now) {
     if (game.results.rows[0] && game.results.rows[0].player) spawnConfetti();
     lastLap = 1;
   }
-  hud.update(hudState(game));
+  const st = hudState(game);
+  hud.update(st);
+  // An overtake: the player gained a place. Slam it on screen, flash
+  // the position chip, whoosh it, and count it. Only after the first
+  // three seconds, so the grid shuffle at the start does not fire it.
+  if (game.state === 'racing' && game.raceTime > 3) {
+    if (st.position < lastPos) {
+      game.overtakes++;
+      hud.slam('OVERTAKE!', `P${st.position}`);
+      hud.posFlash();
+      audio.overtake();
+    }
+    lastPos = st.position;
+  }
   renderWorld(ctx, {
     player: game.player,
     rivals: game.rivals.map((r) => ({ ...r, braking: false })),
@@ -170,6 +187,7 @@ function frame(now) {
     shake: game.shake,
     time: now / 1000,
     braking: keys.down,
+    boosting: game.player.boosting,
     features: game.features,
     lap: game.lap,
   }, game.circuit, game.decorations, window.innerWidth, window.innerHeight);
@@ -199,6 +217,8 @@ if (shot) {
     shake: 0,
     time: 4.2,
     braking: false,
+    boosting: game.player.boosting,
+    snap: true,
     features: game.features,
     lap: game.lap,
   }, game.circuit, game.decorations, window.innerWidth, window.innerHeight);
