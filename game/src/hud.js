@@ -40,7 +40,7 @@ export function createHud(doc) {
   let bannerTimer = 0;
 
   /** The track outline, drawn once, then the dots move over it. */
-  function drawMinimap(circuit, cars) {
+  function drawMinimap(circuit, cars, features, time) {
     const w = mapCanvas.width;
     const h = mapCanvas.height;
     mapCtx.clearRect(0, 0, w, h);
@@ -53,6 +53,8 @@ export function createHud(doc) {
     const scale = Math.min((w - 16) / (maxX - minX), (h - 16) / (maxY - minY));
     const ox = (w - (maxX - minX) * scale) / 2 - minX * scale;
     const oy = (h - (maxY - minY) * scale) / 2 - minY * scale;
+    const px = (i) => circuit.samples[i].x * scale + ox;
+    const py = (i) => circuit.samples[i].y * scale + oy;
     mapCtx.strokeStyle = '#f5f1e6';
     mapCtx.lineWidth = 3;
     mapCtx.lineJoin = 'round';
@@ -65,10 +67,31 @@ export function createHud(doc) {
     });
     mapCtx.closePath();
     mapCtx.stroke();
+    // Start line (white tick) and sector ticks at 25/50/75% of the lap.
+    mapCtx.strokeStyle = '#ffffff';
+    mapCtx.lineWidth = 2;
+    const tick = (i) => {
+      const s = circuit.samples[i];
+      mapCtx.beginPath();
+      mapCtx.moveTo((s.x - s.nx * 5) * scale + ox, (s.y - s.ny * 5) * scale + oy);
+      mapCtx.lineTo((s.x + s.nx * 5) * scale + ox, (s.y + s.ny * 5) * scale + oy);
+      mapCtx.stroke();
+    };
+    tick(0);
+    for (const f of [0.25, 0.5, 0.75]) tick(Math.floor(f * circuit.count));
+    // Boost pads as cyan dots on the outline.
+    if (features) {
+      mapCtx.fillStyle = '#29e6ff';
+      for (const pad of features.boostPads) {
+        mapCtx.beginPath();
+        mapCtx.arc(px(pad.index), py(pad.index), 3, 0, Math.PI * 2);
+        mapCtx.fill();
+      }
+    }
     for (const c of cars) {
       mapCtx.fillStyle = c.color;
       mapCtx.beginPath();
-      mapCtx.arc(c.x * scale + ox, c.y * scale + oy, c.player ? 5 : 3.5, 0, Math.PI * 2);
+      mapCtx.arc(c.x * scale + ox, c.y * scale + oy, c.player ? 5 + Math.sin((time || 0) * 6) * 1.5 : 3.5, 0, Math.PI * 2);
       mapCtx.fill();
       if (c.player) {
         mapCtx.strokeStyle = '#ffffff';
@@ -93,7 +116,7 @@ export function createHud(doc) {
       towerEl.innerHTML = state.order
         .map((e, i) => `<div class="tower-row ${e.player ? 'you' : ''}"><span class="tower-pos">P${i + 1}</span><span class="tower-dot" style="background:${e.color}"></span><span class="tower-name">${e.name}</span><span class="tower-num">#${e.number}</span></div>`)
         .join('');
-      drawMinimap(state.circuit, state.cars);
+      drawMinimap(state.circuit, state.cars, state.features, state.raceTimeMs);
     },
 
     /** A big centre message with a smaller line under it, fading on its own. */
