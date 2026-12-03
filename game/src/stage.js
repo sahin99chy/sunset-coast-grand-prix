@@ -65,7 +65,7 @@ export function applyStage(game, shot, seed = 7) {
     }
     game.particles.push({ kind: 'smoke', x: game.player.x - 20, y: game.player.y + 10, vx: 0, vy: 0, r: 12, life: 0.8 });
     game.particles.push({ kind: 'smoke', x: game.player.x - 34, y: game.player.y + 16, vx: 0, vy: 0, r: 15, life: 0.6 });
-    const spots = [at + 26, at - 8, at - 64, at - 118, at + 72, at - 170, at + 120];
+    const spots = [at + 26, at - 8, at - 64, at - 118, at + 72, at - 170, at + 120, at - 224, at + 168];
     game.rivals.forEach((r, i) => {
       const idx = (spots[i] + count) % count;
       placeAt(r.car, circuit, idx, (next() - 0.5) * 44, 360 + next() * 40);
@@ -87,7 +87,7 @@ export function applyStage(game, shot, seed = 7) {
   game.playerDistance = 3 * count + lineAt;
   game.playerFloor = 3;
   game.prevIndex = lineAt;
-  const gaps = [52, 96, 150, 208, 272, 330, 392];
+  const gaps = [52, 96, 150, 208, 272, 330, 392, 458, 528];
   game.rivals.forEach((r, i) => {
     const idx = (lineAt - gaps[i] + count) % count;
     placeAt(r.car, circuit, idx, (next() - 0.5) * 40, 470 + next() * 30);
