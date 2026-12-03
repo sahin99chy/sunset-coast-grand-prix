@@ -290,6 +290,47 @@ export function makeDecorations(circuit) {
     });
   }
 
+  // The ferris wheel on the infield by the main straight, west of the
+  // main grandstand: a coastal landmark the field races past every lap,
+  // and a second big shape in the start and finish shots beside the
+  // lighthouse. Fixed, not seeded, so it never moves. Its edge clears
+  // the road by 29 units (nearest road centre 151, road half-width 62,
+  // wheel radius 60) and it sits clear of the grandstand (its right edge
+  // touches the stand's left edge, its base 32 above the stand's roof).
+  const ferrisWheel = { x: 1020, y: 1220, r: 60 };
+
+  // Trackside billboards, placed by lap fraction and side (side -1 is
+  // the infield, left of travel; +1 is the outside). They face the road,
+  // so they read from the racing line, and they sit 100-140 units off
+  // the centre line, clear of the road, the lagoon and both grandstands.
+  // The beach board (f 0.95, sea side) photographs in the start and
+  // finish shots; the three infield boards photograph in the race shot.
+  const billboardDefs = [
+    { f: 0.95, side: 1, dist: 100, text: 'SUNSET COAST', color: '#f5b83d' },
+    { f: 0.10, side: -1, dist: 100, text: 'BOOST', color: '#29e6ff' },
+    { f: 0.20, side: -1, dist: 100, text: 'GRAND PRIX', color: '#e84a8a' },
+    { f: 0.28, side: -1, dist: 140, text: 'SUNSET COAST', color: '#f5b83d' },
+  ];
+  const billboards = billboardDefs.map((b) => {
+    const s = circuit.samples[Math.floor(b.f * circuit.count)];
+    return {
+      x: s.x + s.nx * b.side * b.dist,
+      y: s.y + s.ny * b.side * b.dist,
+      angle: Math.atan2(s.ty, s.tx),
+      text: b.text,
+      color: b.color,
+    };
+  });
+
+  // The main grandstand and the east stand, each with the nearest
+  // centre-line sample to its middle, so the crowd wave can run when the
+  // leader passes it.
+  const grandstand = { x: 1080, y: 1312, w: 300, h: 46 };
+  grandstand.sampleIndex = nearestOnTrack(circuit, grandstand.x + grandstand.w / 2, grandstand.y + grandstand.h / 2, 0).index;
+  // Second stand on the east straight, by turn 1: 28 fans in 2 rows.
+  const grandstand2 = { x: 2352, y: 640, w: 46, h: 300, vertical: true, rows: 2, cols: 14 };
+  grandstand2.sampleIndex = nearestOnTrack(circuit, grandstand2.x + grandstand2.w / 2, grandstand2.y + grandstand2.h / 2, 0).index;
+
   return {
     palms,
     tires,
@@ -299,8 +340,9 @@ export function makeDecorations(circuit) {
     blimp,
     birds,
     lighthouse,
-    grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
-    // Second stand on the east straight, by turn 1: 28 fans in 2 rows.
-    grandstand2: { x: 2352, y: 640, w: 46, h: 300, vertical: true, rows: 2, cols: 14 },
+    ferrisWheel,
+    billboards,
+    grandstand,
+    grandstand2,
   };
 }
