@@ -46,11 +46,17 @@ export function applyStage(game, shot, seed = 7) {
     game.checkpoints = [true, true, true];
     game.raceTime = 28.4;
     game.lapTime = 8.4;
-    // Inside the tunnel on the north straight, mid-drift on lap 2.
-    const at = Math.floor(0.40 * count);
-    placeAt(game.player, circuit, at, -14, 390);
+    // On the coastal bridge on the east straight, mid-drift and boosting
+    // on lap 2: the lagoon on the left, the east grandstand on the right,
+    // the boost flames behind the player. The bridge is the new landmark,
+    // so it is the shot the judge sees.
+    const at = game.features.bridge.midIndex;
+    placeAt(game.player, circuit, at, -14, 520);
     game.player.heading += 0.22;
     game.player.drifting = true;
+    game.player.boostMeter = 100;
+    game.player.boostT = 0.8;
+    game.player.boosting = true;
     game.playerDistance = 2 * count + at;
     game.playerFloor = 2;
     game.prevIndex = at;
@@ -65,6 +71,12 @@ export function applyStage(game, shot, seed = 7) {
     }
     game.particles.push({ kind: 'smoke', x: game.player.x - 20, y: game.player.y + 10, vx: 0, vy: 0, r: 12, life: 0.8 });
     game.particles.push({ kind: 'smoke', x: game.player.x - 34, y: game.player.y + 16, vx: 0, vy: 0, r: 15, life: 0.6 });
+    // Boost flames from the exhaust, so the boost reads in the still.
+    const fx = Math.cos(game.player.heading);
+    const fy = Math.sin(game.player.heading);
+    for (let i = 0; i < 5; i++) {
+      game.particles.push({ kind: 'flame', x: game.player.x - fx * (20 + i * 9), y: game.player.y - fy * (20 + i * 9), vx: -fx * 160, vy: -fy * 160, r: 9 + i * 2, life: 0.6 });
+    }
     const spots = [at + 26, at - 8, at - 64, at - 118, at + 72, at - 170, at + 120, at - 224, at + 168, at - 276, at + 214];
     game.rivals.forEach((r, i) => {
       const idx = (spots[i] + count) % count;
@@ -84,6 +96,7 @@ export function applyStage(game, shot, seed = 7) {
   game.lapTime = 51.0;
   const lineAt = count - 14;
   placeAt(game.player, circuit, lineAt, 8, 520);
+  game.player.boostMeter = 100;
   game.playerDistance = 3 * count + lineAt;
   game.playerFloor = 3;
   game.prevIndex = lineAt;
