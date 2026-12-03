@@ -44,9 +44,10 @@ export function applyStage(game, shot, seed = 7) {
     game.state = 'racing';
     game.lap = 2;
     game.checkpoints = [true, true, true];
-    game.raceTime = 132.5;
-    game.lapTime = 48.2;
-    const at = nearestOnTrack(circuit, 900, 1100, 0).index;
+    game.raceTime = 28.4;
+    game.lapTime = 8.4;
+    // Inside the tunnel on the north straight, mid-drift on lap 2.
+    const at = Math.floor(0.40 * count);
     placeAt(game.player, circuit, at, -14, 390);
     game.player.heading += 0.22;
     game.player.drifting = true;
@@ -64,7 +65,7 @@ export function applyStage(game, shot, seed = 7) {
     }
     game.particles.push({ kind: 'smoke', x: game.player.x - 20, y: game.player.y + 10, vx: 0, vy: 0, r: 12, life: 0.8 });
     game.particles.push({ kind: 'smoke', x: game.player.x - 34, y: game.player.y + 16, vx: 0, vy: 0, r: 15, life: 0.6 });
-    const spots = [at + 26, at - 8, at - 64, at - 118, at + 72];
+    const spots = [at + 26, at - 8, at - 64, at - 118, at + 72, at - 170, at + 120];
     game.rivals.forEach((r, i) => {
       const idx = (spots[i] + count) % count;
       placeAt(r.car, circuit, idx, (next() - 0.5) * 44, 360 + next() * 40);
@@ -86,7 +87,7 @@ export function applyStage(game, shot, seed = 7) {
   game.playerDistance = 3 * count + lineAt;
   game.playerFloor = 3;
   game.prevIndex = lineAt;
-  const gaps = [52, 96, 150, 208, 272];
+  const gaps = [52, 96, 150, 208, 272, 330, 392];
   game.rivals.forEach((r, i) => {
     const idx = (lineAt - gaps[i] + count) % count;
     placeAt(r.car, circuit, idx, (next() - 0.5) * 40, 470 + next() * 30);
