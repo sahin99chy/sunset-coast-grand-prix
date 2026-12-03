@@ -22,7 +22,11 @@ Yachts ride the sea, a speedboat cuts across it, birds cross the sky, palms
 sway and flags wave, and a blimp drifts over the infield; the sun sets
 across the laps until the floodlights and headlights take over for the
 final lap, when the crowd roars, fireworks go up over the sea and the
-grandstand, and a fastest lap earns its own banner. No libraries, no
+grandstand, and a fastest lap earns its own banner. A ferris wheel turns on
+the infield by the main straight and its cabins light up at night; a TV
+helicopter follows the action and shines its searchlight on the final lap;
+trackside billboards call out the event; the drivers talk on race radio and
+the HUD shows which place is at stake when a battle is on. No libraries, no
 network, no build step: plain HTML, CSS and canvas.
 
 ## Run it
