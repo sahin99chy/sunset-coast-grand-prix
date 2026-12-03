@@ -62,6 +62,7 @@ html, body {
 .tower-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .tower-name { flex: 1; white-space: nowrap; }
 .tower-num { color: #d8c9a8; font-variant-numeric: tabular-nums; }
+.tower-gap { min-width: 46px; text-align: right; color: #d8c9a8; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .speed { text-align: right; min-width: 108px; }
 .speed #speed { font-size: 30px; font-weight: 800; color: #f5b83d; line-height: 1; }
@@ -102,6 +103,42 @@ html, body {
   text-shadow: 0 6px 0 rgba(20, 10, 0, 0.5), 0 0 44px rgba(245, 184, 61, 0.5);
 }
 #countdown.go { color: #7be495; }
+
+/* Start lights: three red dots under the countdown number. */
+#lights {
+  position: absolute;
+  top: calc(34% + 100px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+}
+.light-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #3a1512;
+  border: 2px solid rgba(255, 80, 60, 0.4);
+}
+.light-dot.lit {
+  background: #ff2e2e;
+  border-color: #ff6a5e;
+  box-shadow: 0 0 18px rgba(255, 46, 46, 0.9);
+}
+
+/* Confetti over the results when the player wins. */
+#results .confetti-piece {
+  position: absolute;
+  top: -14px;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: confetti-fall 2.8s ease-in forwards;
+}
+@keyframes confetti-fall {
+  to { transform: translateY(110vh) rotate(680deg); }
+}
 
 #minimap {
   position: absolute;
