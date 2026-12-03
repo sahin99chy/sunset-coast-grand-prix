@@ -7,6 +7,7 @@
 
 import { nearestOnTrack } from './track.js';
 import { mulberry32 } from './random.js';
+import { setRadio } from './game.js';
 
 /** Put a car on a centre-line sample, pointed along the road, at a speed. */
 function placeAt(car, circuit, sampleIndex, lateral, speed) {
@@ -43,6 +44,8 @@ export function applyStage(game, shot, seed = 7) {
     game.lapTime = 0;
     game.countdown = 2.1;
     game.countdownStep = 3;
+    // Race radio for the frozen frame: the pit wall calls the start.
+    setRadio(game, 'PIT WALL: Lights out. Go, go, go!', 3);
     const cars = [game.player, ...game.rivals.map((r) => r.car)];
     for (const c of cars) {
       const fx = Math.cos(c.heading);
@@ -68,6 +71,8 @@ export function applyStage(game, shot, seed = 7) {
     game.checkpoints = [true, true, true];
     game.raceTime = 28.4;
     game.lapTime = 8.4;
+    // Race radio for the frozen frame: the championship leader talks.
+    setRadio(game, 'KOFI ADE: Catch me if you can.', 4);
     // On the coastal bridge on the east straight, mid-drift and boosting
     // on lap 2: the lagoon on the left, the east grandstand on the right,
     // the boost flames behind the player. The bridge is the new landmark,
@@ -116,6 +121,8 @@ export function applyStage(game, shot, seed = 7) {
   game.checkpoints = [true, true, true];
   game.raceTime = 182.3;
   game.lapTime = 51.0;
+  // Race radio for the frozen frame: the pit wall calls the final lap.
+  setRadio(game, 'PIT WALL: Last lap. Everything you have.', 5);
   const lineAt = count - 14;
   placeAt(game.player, circuit, lineAt, 8, 520);
   game.player.boostMeter = 100;
