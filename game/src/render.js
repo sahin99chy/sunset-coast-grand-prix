@@ -32,7 +32,7 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 /** A top-down race car, nose to the right, drawn at its world position. */
-export function drawCar(ctx, car, color, dark, number, braking) {
+export function drawCar(ctx, car, color, dark, number, braking, livery = 'stripe') {
   ctx.save();
   ctx.translate(car.x, car.y);
   ctx.rotate(car.heading);
@@ -52,9 +52,41 @@ export function drawCar(ctx, car, color, dark, number, braking) {
   ctx.quadraticCurveTo(-CAR_LENGTH / 2 - 3, 0, -CAR_LENGTH / 2, -CAR_WIDTH / 2 + 3);
   ctx.closePath();
   ctx.fill();
-  // Centre stripe and roof.
-  ctx.fillStyle = dark;
-  ctx.fillRect(-CAR_LENGTH * 0.28, -3.5, CAR_LENGTH * 0.52, 7);
+  // Livery: each rival wears a different paint scheme so the twelve cars
+  // read as twelve characters, not twelve copies of one car. The player
+  // keeps the gold centre stripe.
+  if (livery === 'bands') {
+    ctx.fillStyle = dark;
+    ctx.fillRect(-CAR_LENGTH * 0.28, -CAR_WIDTH / 2 + 2, CAR_LENGTH * 0.52, 3);
+    ctx.fillRect(-CAR_LENGTH * 0.28, CAR_WIDTH / 2 - 5, CAR_LENGTH * 0.52, 3);
+  } else if (livery === 'twotone') {
+    // A dark nose panel over the front half of the body.
+    ctx.fillStyle = dark;
+    ctx.fillRect(CAR_LENGTH * 0.08, -CAR_WIDTH / 2 + 3, CAR_LENGTH * 0.34, CAR_WIDTH - 6);
+  } else if (livery === 'checker') {
+    // A checkered tail band, two rows of four squares at the rear.
+    const sq = 3.5;
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#f5f1e6' : dark;
+        ctx.fillRect(-CAR_LENGTH / 2 + 2 + c * sq, -CAR_WIDTH / 2 + 2 + r * sq, sq, sq);
+      }
+    }
+  } else if (livery === 'flash') {
+    // A diagonal lightning flash down the side of the body.
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-CAR_LENGTH * 0.3, -CAR_WIDTH / 2 + 4);
+    ctx.lineTo(-CAR_LENGTH * 0.05, CAR_WIDTH / 2 - 5);
+    ctx.lineTo(CAR_LENGTH * 0.08, CAR_WIDTH / 2 - 5);
+    ctx.lineTo(CAR_LENGTH * 0.3, -CAR_WIDTH / 2 + 4);
+    ctx.stroke();
+  } else {
+    // 'stripe': the classic centre stripe.
+    ctx.fillStyle = dark;
+    ctx.fillRect(-CAR_LENGTH * 0.28, -3.5, CAR_LENGTH * 0.52, 7);
+  }
   ctx.fillStyle = '#20242c';
   roundRect(ctx, -6, -CAR_WIDTH / 2 + 4, 15, CAR_WIDTH - 8, 4);
   ctx.fill();
@@ -467,6 +499,102 @@ function drawPalm(ctx, palm, time) {
   ctx.restore();
 }
 
+/** The lighthouse on the sand by the main straight: a striped tower seen
+ * from above as concentric red and white rings, a lamp that glows, and a
+ * short jetty running into the sea. Drawn with the scenery, before the
+ * cars, so the field races past it every lap. */
+function drawLighthouse(ctx, decorations, time, lap) {
+  const lh = decorations.lighthouse;
+  if (!lh) return;
+  // Jetty: a short dark pier from the sand into the water.
+  ctx.strokeStyle = '#5a4632';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(lh.x, lh.y + 12);
+  ctx.lineTo(lh.x, lh.y + 48);
+  ctx.stroke();
+  ctx.strokeStyle = '#7a5f42';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(lh.x - 3, lh.y + 18 + i * 9);
+    ctx.lineTo(lh.x + 3, lh.y + 18 + i * 9);
+    ctx.stroke();
+  }
+  // Sand base under the tower.
+  ctx.fillStyle = '#c9a86a';
+  ctx.beginPath();
+  ctx.ellipse(lh.x, lh.y, 30, 24, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Striped tower as concentric rings, red over white over red.
+  ctx.fillStyle = '#c23b2e';
+  ctx.beginPath();
+  ctx.arc(lh.x, lh.y, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f5f1e6';
+  ctx.beginPath();
+  ctx.arc(lh.x, lh.y, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c23b2e';
+  ctx.beginPath();
+  ctx.arc(lh.x, lh.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  // The lamp: a warm dot, brighter once the sun is gone.
+  const glow = lap >= 3 ? 0.55 : 0.25;
+  const g = ctx.createRadialGradient(lh.x, lh.y, 1, lh.x, lh.y, 26);
+  g.addColorStop(0, `rgba(255, 220, 140, ${glow})`);
+  g.addColorStop(1, 'rgba(255, 220, 140, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(lh.x, lh.y, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd76a';
+  ctx.beginPath();
+  ctx.arc(lh.x, lh.y, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** The lighthouse beam on lap 3: a long rotating cone of warm light
+ * sweeping across the sand and the road, a second light source beside the
+ * floodlights. The phase is set so the staged finish frame catches it
+ * pointing back toward the start line, across the road ahead of the
+ * player. Drawn after the cars, before the dusk overlay, so it reads as
+ * light over the scene; the alpha is deliberately strong, with a brighter
+ * inner core, so it still reads through the lap-3 dusk. */
+function drawLighthouseBeam(ctx, decorations, time) {
+  const lh = decorations.lighthouse;
+  if (!lh) return;
+  const angle = time * 0.5 + 1.04;
+  const len = 720;
+  const spread = 0.22;
+  const bx = lh.x + Math.cos(angle) * len;
+  const by = lh.y + Math.sin(angle) * len;
+  const px = -Math.sin(angle);
+  const py = Math.cos(angle);
+  const w = Math.tan(spread) * len;
+  const grad = ctx.createLinearGradient(lh.x, lh.y, bx, by);
+  grad.addColorStop(0, 'rgba(255, 230, 160, 0.38)');
+  grad.addColorStop(1, 'rgba(255, 230, 160, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(lh.x, lh.y);
+  ctx.lineTo(bx + px * w, by + py * w);
+  ctx.lineTo(bx - px * w, by - py * w);
+  ctx.closePath();
+  ctx.fill();
+  // A brighter, narrower inner core, so the beam has a hot centre.
+  const core = ctx.createLinearGradient(lh.x, lh.y, bx, by);
+  core.addColorStop(0, 'rgba(255, 240, 190, 0.4)');
+  core.addColorStop(1, 'rgba(255, 240, 190, 0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.moveTo(lh.x, lh.y);
+  ctx.lineTo(bx + px * w * 0.45, by + py * w * 0.45);
+  ctx.lineTo(bx - px * w * 0.45, by - py * w * 0.45);
+  ctx.closePath();
+  ctx.fill();
+}
+
 /**
  * Paint one frame. `view` is { player, rivals, skids, particles, shake,
  * time }. The camera sits on the player, turns with them, and pulls back a
@@ -679,6 +807,7 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   drawGrandstand(ctx, decorations.grandstand, view.time);
   drawGrandstand(ctx, decorations.grandstand2, view.time);
   for (const p of decorations.palms) drawPalm(ctx, p, view.time);
+  drawLighthouse(ctx, decorations, view.time, view.lap || 1);
 
   // Skid marks, fading.
   for (const s of view.skids) {
@@ -719,9 +848,9 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
 
   // The field, rivals first so the player draws on top.
   for (const r of view.rivals) {
-    drawCar(ctx, r.car, r.color, r.dark, r.number, r.braking);
+    drawCar(ctx, r.car, r.color, r.dark, r.number, r.braking, r.livery);
   }
-  drawCar(ctx, player, '#f5b83d', '#8a6a1f', 1, view.braking);
+  drawCar(ctx, player, '#f5b83d', '#8a6a1f', 1, view.braking, 'stripe');
 
   // Lap 3 headlights: a soft glow cone ahead of every car as dusk falls.
   if ((view.lap || 1) >= 3) {
@@ -742,6 +871,35 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+    }
+  }
+
+  // The lighthouse beam on lap 3, sweeping across the road.
+  if ((view.lap || 1) >= 3) drawLighthouseBeam(ctx, decorations, view.time);
+
+  // Drafting streaks: when the player is tucked behind a rival, wind
+  // streaks in the gap say so without a word.
+  if (view.drafting && view.draftTarget) {
+    const tx = view.draftTarget.x;
+    const ty = view.draftTarget.y;
+    const dx = tx - player.x;
+    const dy = ty - player.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const px = -uy;
+    const py = ux;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 4; i++) {
+      const t = 0.22 + i * 0.2;
+      const wob = Math.sin(view.time * 9 + i * 2.1) * 8;
+      const cx = player.x + dx * t + px * wob;
+      const cy = player.y + dy * t + py * wob;
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * 13, cy - uy * 13);
+      ctx.lineTo(cx + ux * 13, cy + uy * 13);
+      ctx.stroke();
     }
   }
 
