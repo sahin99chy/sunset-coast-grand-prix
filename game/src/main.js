@@ -142,6 +142,8 @@ function frame(now) {
     shake: game.shake,
     time: now / 1000,
     braking: keys.down,
+    features: game.features,
+    lap: game.lap,
   }, game.circuit, game.decorations, window.innerWidth, window.innerHeight);
   requestAnimationFrame(frame);
 }
@@ -169,6 +171,8 @@ if (shot) {
     shake: 0,
     time: 4.2,
     braking: false,
+    features: game.features,
+    lap: game.lap,
   }, game.circuit, game.decorations, window.innerWidth, window.innerHeight);
   window.__shotReady = true;
 } else {
