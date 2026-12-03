@@ -81,6 +81,70 @@ export function drawCar(ctx, car, color, dark, number, braking) {
   ctx.restore();
 }
 
+/** Start/finish gantry at sample 0: posts, a beam with checkered trim and
+ * the event name along it. Drawn before the cars, like the tunnel portals,
+ * so the field drives under it and it photographs in the start shot. */
+function drawGantry(ctx, circuit) {
+  const s = circuit.samples[0];
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(Math.atan2(s.ty, s.tx));
+  // Posts at the road edges.
+  ctx.fillStyle = '#1c1e24';
+  ctx.fillRect(-7, -HALF_WIDTH - 10, 14, 20);
+  ctx.fillRect(-7, HALF_WIDTH - 10, 14, 20);
+  // Beam across the road.
+  ctx.fillStyle = '#23262e';
+  ctx.fillRect(-7, -HALF_WIDTH - 10, 14, TRACK_WIDTH + 20);
+  // Checkered trim down both long edges of the beam.
+  const squares = 12;
+  const step = (TRACK_WIDTH + 20) / squares;
+  for (let i = 0; i < squares; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#f5f1e6' : '#141414';
+    ctx.fillRect(-7, -HALF_WIDTH - 10 + i * step, 4, step);
+    ctx.fillRect(3, -HALF_WIDTH - 10 + i * step, 4, step);
+  }
+  // Event name along the beam, dark-backed so it reads on the checker.
+  ctx.save();
+  ctx.rotate(Math.PI / 2);
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#141414';
+  ctx.fillText('SUNSET COAST GRAND PRIX', 1, 1);
+  ctx.fillStyle = '#f5b83d';
+  ctx.fillText('SUNSET COAST GRAND PRIX', 0, 0);
+  ctx.restore();
+  ctx.restore();
+}
+
+/** Floodlight glow pools on lap 3, when the sun is gone: both grandstands,
+ * the gantry and the tunnel portals. Drawn on the ground, before the cars,
+ * so the field drives through the light. */
+function drawFloodlightPools(ctx, circuit, decorations, features) {
+  const pool = (x, y, r) => {
+    const g = ctx.createRadialGradient(x, y, 6, x, y, r);
+    g.addColorStop(0, 'rgba(255, 220, 140, 0.20)');
+    g.addColorStop(1, 'rgba(255, 220, 140, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const g1 = decorations.grandstand;
+  pool(g1.x + g1.w / 2, g1.y + g1.h / 2, 170);
+  const g2 = decorations.grandstand2;
+  pool(g2.x + g2.w / 2, g2.y + g2.h / 2, 170);
+  const line = circuit.samples[0];
+  pool(line.x, line.y, 120);
+  if (features && features.tunnel) {
+    const a = circuit.samples[features.tunnel.start];
+    const b = circuit.samples[features.tunnel.end];
+    pool(a.x, a.y, 110);
+    pool(b.x, b.y, 110);
+  }
+}
+
 /** The checkered start/finish line across the road at sample 0. */
 function drawStartLine(ctx, circuit) {
   const s = circuit.samples[0];
@@ -307,6 +371,22 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   seaGrad.addColorStop(1, PALETTE.seaDeep);
   ctx.fillStyle = seaGrad;
   ctx.fillRect(player.x - span, 1582, span * 2, 200);
+  // Low sun over the sea, laps 1-2; it sinks a little on lap 2 and is
+  // gone by lap 3, when the floodlights take over.
+  if ((view.lap || 1) < 3) {
+    const sunY = (view.lap || 1) === 1 ? 1640 : 1668;
+    const sunGlow = ctx.createRadialGradient(1900, sunY, 8, 1900, sunY, 120);
+    sunGlow.addColorStop(0, 'rgba(255, 180, 80, 0.5)');
+    sunGlow.addColorStop(1, 'rgba(255, 180, 80, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(1900, sunY, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffb347';
+    ctx.beginPath();
+    ctx.arc(1900, sunY, 34, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 12; i++) {
@@ -321,6 +401,34 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.beginPath();
     ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Yachts in the sea, bobbing gently.
+  for (const y of decorations.yachts) {
+    const bob = Math.sin(view.time * 0.9 + y.phase) * 3;
+    ctx.save();
+    ctx.translate(y.x, y.y + bob);
+    ctx.fillStyle = '#7a3b2e';
+    ctx.beginPath();
+    ctx.moveTo(-y.size, 0);
+    ctx.lineTo(y.size, 0);
+    ctx.lineTo(y.size * 0.7, 7);
+    ctx.lineTo(-y.size * 0.7, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#3a2a1a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -y.size * 1.5);
+    ctx.stroke();
+    ctx.fillStyle = '#f5f1e6';
+    ctx.beginPath();
+    ctx.moveTo(0, -y.size * 1.5);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(y.size * 0.75, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   // The road: asphalt, edge lines, centre dashes.
@@ -350,6 +458,8 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   drawKerbs(ctx, circuit);
   if (view.features && view.features.tunnel) drawTunnel(ctx, circuit, view.features.tunnel);
   drawStartLine(ctx, circuit);
+  drawGantry(ctx, circuit);
+  if ((view.lap || 1) >= 3) drawFloodlightPools(ctx, circuit, decorations, view.features);
   if (view.features) {
     drawBoostPads(ctx, circuit, view.features.boostPads);
     drawOilSlicks(ctx, circuit, view.features.oilSlicks);
@@ -420,14 +530,14 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.rotate(c.heading);
-      const beam = ctx.createLinearGradient(20, 0, 110, 0);
-      beam.addColorStop(0, 'rgba(255, 230, 150, 0.16)');
+      const beam = ctx.createLinearGradient(20, 0, 150, 0);
+      beam.addColorStop(0, 'rgba(255, 230, 150, 0.25)');
       beam.addColorStop(1, 'rgba(255, 230, 150, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
       ctx.moveTo(18, -8);
-      ctx.lineTo(110, -34);
-      ctx.lineTo(110, 34);
+      ctx.lineTo(150, -44);
+      ctx.lineTo(150, 44);
       ctx.lineTo(18, 8);
       ctx.closePath();
       ctx.fill();
@@ -444,13 +554,34 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.ellipse(cx + c.r * 0.5, c.y + 8, c.r * 0.6, c.r * 0.3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  // The blimp, drifting over the infield with the clouds.
+  {
+    const b = decorations.blimp;
+    const bx = 320 + (((b.x + view.time * b.speed - 320) % 2160) + 2160) % 2160;
+    ctx.save();
+    ctx.translate(bx, b.y);
+    ctx.fillStyle = '#ece7db';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, b.r, b.r * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8b13c';
+    ctx.fillRect(-b.r * 0.7, -2, b.r * 1.4, 4);
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(-14, b.r * 0.28 - 2, 28, 8);
+    ctx.fillStyle = '#7a5a34';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SUNSET COAST', 0, 0);
+    ctx.restore();
+  }
   ctx.restore();
 
   // Dusk deepens as the race goes on: lap 1 is golden hour, lap 3 is
   // nearly night, with the sun low and the sky warm at the edges.
   const lap = view.lap || 1;
   if (lap > 1) {
-    const strength = lap === 2 ? 0.07 : 0.14;
+    const strength = lap === 2 ? 0.07 : 0.22;
     const dusk = ctx.createLinearGradient(0, 0, 0, height);
     dusk.addColorStop(0, `rgba(255, 120, 40, ${strength})`);
     dusk.addColorStop(0.6, `rgba(120, 40, 120, ${strength * 0.7})`);
