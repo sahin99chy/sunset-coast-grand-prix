@@ -132,9 +132,10 @@ export function checkpointIndices(circuit) {
 }
 
 /**
- * Track features: two boost pads (cyan chevrons, a burst of speed) and two
- * oil slicks (lose grip for a moment). Placed by lap fraction so they sit
- * on the straights and corner exits, never in a braking zone.
+ * Track features: four boost pads (cyan chevrons, a burst of speed), three
+ * oil slicks (lose grip for a moment) and a tunnel on the north straight.
+ * Placed by lap fraction so they sit on the straights and corner exits,
+ * never in a braking zone.
  */
 export function makeTrackFeatures(circuit) {
   const at = (f) => Math.floor(f * circuit.count);
@@ -142,11 +143,17 @@ export function makeTrackFeatures(circuit) {
     boostPads: [
       { index: at(0.06), side: 0 }, // main straight, just past the line
       { index: at(0.30), side: 0 }, // east straight, after turn 1
+      { index: at(0.47), side: -18 }, // north straight, before the hairpin
+      { index: at(0.90), side: 18 }, // main straight, after the Last Hairpin
     ],
     oilSlicks: [
+      { index: at(0.58), side: -28 }, // Harbor Hairpin exit
       { index: at(0.66), side: -30 }, // Palm Esses exit
       { index: at(0.86), side: 28 }, // Last Hairpin exit
     ],
+    // The tunnel: a roof frame over the north straight, lap fractions
+    // 0.37-0.43. Cars stay visible under it; it is never a cover.
+    tunnel: { start: at(0.37), end: at(0.43) },
   };
 }
 
@@ -216,5 +223,7 @@ export function makeDecorations(circuit) {
     buoys,
     clouds,
     grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
+    // Second stand on the east straight, by turn 1: 28 fans in 2 rows.
+    grandstand2: { x: 2352, y: 640, w: 46, h: 300, vertical: true, rows: 2, cols: 14 },
   };
 }
