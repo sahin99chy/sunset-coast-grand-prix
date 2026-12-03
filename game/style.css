@@ -44,6 +44,25 @@ html, body {
 #pos { color: #f5b83d; }
 #pos.first { background: #f5b83d; color: #17100a; border-color: #f5b83d; }
 
+/* ---- Position tower ---- */
+.tower {
+  position: absolute;
+  top: 76px;
+  left: 16px;
+  min-width: 208px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.tower-row { display: flex; align-items: center; gap: 8px; padding: 1px 0; color: #e6dcc4; }
+.tower-row.you { color: #f5b83d; font-weight: 800; }
+.tower-pos { width: 20px; font-variant-numeric: tabular-nums; }
+.tower-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.tower-name { flex: 1; white-space: nowrap; }
+.tower-num { color: #d8c9a8; font-variant-numeric: tabular-nums; }
+
 .speed { text-align: right; min-width: 108px; }
 .speed #speed { font-size: 30px; font-weight: 800; color: #f5b83d; line-height: 1; }
 .speed small { font-size: 12px; color: #d8c9a8; margin-left: 4px; }
@@ -97,7 +116,7 @@ html, body {
 
 #mute-btn {
   position: absolute;
-  top: 118px;
+  top: 168px;
   right: 16px;
   bottom: auto;
   left: auto;
