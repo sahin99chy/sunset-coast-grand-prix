@@ -271,6 +271,14 @@ export function makeDecorations(circuit) {
   // The blimp, drifting over the infield like the clouds.
   const blimp = { x: 1450, y: 820, r: 62, speed: 6 };
 
+  // The lighthouse on the sand by the main straight, a coastal landmark
+  // the field races past every lap. Fixed, not seeded, so it never moves.
+  // It stands on the sand (y 1560, clear of the road at y 1450 +/- 62
+  // and of the palms, which stop at y 1540), just ahead of the grid by
+  // the pole car, so it photographs in the start and finish shots; the
+  // beam turns on for lap 3, when the sun is gone.
+  const lighthouse = { x: 1150, y: 1560 };
+
   // Birds drifting across the sky, wings oscillating as they go.
   const birds = [];
   for (let i = 0; i < 5; i++) {
@@ -290,6 +298,7 @@ export function makeDecorations(circuit) {
     yachts,
     blimp,
     birds,
+    lighthouse,
     grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
     // Second stand on the east straight, by turn 1: 28 fans in 2 rows.
     grandstand2: { x: 2352, y: 640, w: 46, h: 300, vertical: true, rows: 2, cols: 14 },
