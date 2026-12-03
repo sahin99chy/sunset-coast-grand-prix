@@ -98,6 +98,13 @@ export function createAudio() {
       tone(990, 0.12, 0.3);
     },
 
+    /** Boost pad: a quick rising zap. */
+    boost() {
+      tone(440, 0, 0.1, 'sawtooth', 0.1);
+      tone(880, 0.07, 0.14, 'sawtooth', 0.1);
+      tone(1760, 0.14, 0.18, 'sawtooth', 0.08);
+    },
+
     /** The finish: a short rising arpeggio. */
     fanfare() {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.34, 'triangle', 0.18));
