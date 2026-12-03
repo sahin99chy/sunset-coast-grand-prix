@@ -6,9 +6,11 @@
 
 Sunset Coast Grand Prix: a complete top-down arcade racing game that plays
 offline in a desktop browser. Race 3 laps around a coastal circuit at golden
-hour, against three rival drivers, with a hairpin, palm esses, a sea-front
-straight, drifting, skid marks, live positions, lap times and a podium finish.
-No libraries, no network, no build step: plain HTML, CSS and canvas.
+hour, against five rival drivers, with a hairpin, a chicane, palm esses, a
+sea-front straight, boost pads, oil slicks, drifting, skid marks, a live
+position tower, gap and sector times, and a podium finish. The light deepens
+toward dusk as the laps go by. No libraries, no network, no build step:
+plain HTML, CSS and canvas.
 
 ## Run it
 
@@ -25,7 +27,8 @@ Then open http://localhost:8080 in desktop Chrome.
 - Space is the handbrake for tight drifts. P pauses, M mutes, R restarts.
 - Click START RACE, or press Enter. Pass all three checkpoints each lap;
   the lap only counts when you cross the checkered line after them.
-- 3 laps, 4 cars. Beat the field and take the top step of the podium.
+- 3 laps, 6 cars. Hit the cyan boost pads for a burst of speed, steer
+  clear of the oil slicks, and beat the field to the top step of the podium.
 
 ---
 
