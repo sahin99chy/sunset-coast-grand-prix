@@ -141,6 +141,20 @@ export function createAudio() {
       noiseBurst(1.8, 900, 1400, 0.12);
     },
 
+    /** An overtake: a whoosh under a quick rising two-tone. */
+    overtake() {
+      noiseBurst(0.35, 700, 2800, 0.12);
+      tone(660, 0, 0.1, 'triangle', 0.14);
+      tone(990, 0.08, 0.16, 'triangle', 0.14);
+    },
+
+    /** The final lap: a big crowd roar as the banner goes up. */
+    roar() {
+      noiseBurst(2.5, 700, 1700, 0.18);
+      tone(196, 0, 1.2, 'sine', 0.1);
+      tone(294, 0.1, 1.0, 'sine', 0.08);
+    },
+
     /** The finish: a short rising arpeggio. */
     fanfare() {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.34, 'triangle', 0.18));
