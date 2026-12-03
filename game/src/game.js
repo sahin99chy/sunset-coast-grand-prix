@@ -80,7 +80,7 @@ function placeOnGrid(game) {
   const { circuit } = game;
   game.rivals = RIVALS.map((def, i) => createRival(circuit, def, i));
   const count = circuit.count;
-  const startIndex = (count - 10 - RIVALS.length * 10 + count) % count;
+  const startIndex = (count - 8 - RIVALS.length * 8 + count) % count;
   game.player = createCar(circuit, startIndex, -28);
   game.player.boostCd = 0;
   game.player.oilCd = 0;
@@ -176,7 +176,7 @@ export function raceOrder(game) {
   return entries;
 }
 
-/** The player's position, 1 to 6. */
+/** The player's position, 1 to 8. */
 export function playerPosition(game) {
   return raceOrder(game).findIndex((e) => e.player) + 1;
 }
@@ -206,7 +206,10 @@ export function updateGame(game, input, audio, dt) {
   const prevX = player.x;
   const prevY = player.y;
   updateCar(player, input, circuit, dt);
-  if (trackFeatureHit(game, player, game.raceTime) === 'boost' && audio) audio.boost();
+  if (trackFeatureHit(game, player, game.raceTime) === 'boost' && audio) {
+    audio.boost();
+    audio.whoosh();
+  }
 
   // Skid marks and smoke from the rear wheels while drifting.
   if (player.drifting) {
@@ -259,7 +262,10 @@ export function updateGame(game, input, audio, dt) {
     if (floor >= 2 && game.checkpoints.every(Boolean)) {
       game.lapTimes.push(game.lapTime);
       game.lastSector = game.lapTime - game.sectorStart;
-      if (audio) audio.chime();
+      if (audio) {
+        audio.chime();
+        audio.cheer();
+      }
       if (game.bestLap === null || game.lapTime < game.bestLap) {
         game.bestLap = game.lapTime;
         writeBest(game.lapTime);
@@ -282,7 +288,7 @@ export function updateGame(game, input, audio, dt) {
   // Rivals race their own race, on the same distance.
   const playerProgress = game.playerDistance / circuit.count;
   for (const r of game.rivals) {
-    updateRival(r, circuit, dt, playerProgress);
+    updateRival(r, circuit, dt, playerProgress, game.features);
     trackFeatureHit(game, r.car, game.raceTime);
     r.distance += forwardDelta(circuit, r.prevIndex, r.car.nearestIndex);
     r.prevIndex = r.car.nearestIndex;
@@ -362,5 +368,7 @@ export function hudState(game) {
     gapAhead,
     sector: game.currentSector,
     lastSector: game.lastSector,
+    features: game.features,
+    raceTimeMs: game.raceTime,
   };
 }
