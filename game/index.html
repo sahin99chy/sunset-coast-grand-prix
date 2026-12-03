@@ -18,6 +18,7 @@
   <div id="tower" class="chip tower"></div>
   <div class="hud-corner top-right">
     <div class="chip speed"><span id="speed">0</span><small>km/h</small></div>
+    <div class="chip boost" id="boost-chip"><span class="boost-label" id="boost-label">BOOST</span><div class="boost-bar"><div id="boost-fill"></div></div><span class="boost-key">SHIFT</span></div>
     <div class="chip times">
       <div><span>Race</span><b id="race-time">0:00.0</b></div>
       <div><span>Lap</span><b id="lap-time">0:00.0</b></div>
@@ -30,11 +31,15 @@
     <div id="banner-title"></div>
     <div id="banner-sub"></div>
   </div>
+  <div id="slam" class="hidden">
+    <div id="slam-title"></div>
+    <div id="slam-sub"></div>
+  </div>
   <div id="countdown" class="hidden">3</div>
   <div id="lights" class="hidden"><span class="light-dot"></span><span class="light-dot"></span><span class="light-dot"></span></div>
   <canvas id="minimap" width="190" height="140"></canvas>
   <div class="hud-corner bottom-left">
-    <div class="chip hint">Arrows / WASD drive · Space handbrake · P pause · M sound · R restart</div>
+    <div class="chip hint">Arrows / WASD drive · Space handbrake · Shift boost · P pause · M sound · R restart</div>
   </div>
   <button id="mute-btn" class="chip btn" type="button">Sound: on</button>
 </div>
@@ -44,8 +49,10 @@
     <div class="kicker">Sunset Coast · 3 laps · 12 cars</div>
     <h1>Sunset Coast<br>Grand Prix</h1>
     <p class="tagline">A golden-hour street circuit by the sea. Brake late for the
-    Harbor Hairpin, thread the Palm Esses and the Sunset Chicane, watch the
-    oil on the Last Hairpin, and beat eleven rivals to the flag.</p>
+    Harbor Hairpin, thread the Palm Esses and the Sunset Chicane, cross the
+    lagoon bridge, watch the oil on the Last Hairpin, and beat eleven rivals
+    to the flag. Draft a rival or hit a pad to charge your boost, then Shift
+    to fire it.</p>
     <p id="menu-best" class="best">No laps yet. Set the pace.</p>
     <button id="start-btn" class="cta" type="button">Start race</button>
     <div class="controls">
@@ -53,6 +60,7 @@
       <div><b>↓ / S</b> brake · reverse</div>
       <div><b>← → / A D</b> steer</div>
       <div><b>Space</b> handbrake drift</div>
+      <div><b>Shift</b> boost (when the meter is full)</div>
       <div><b>P</b> pause</div>
       <div><b>M</b> sound on/off</div>
     </div>
