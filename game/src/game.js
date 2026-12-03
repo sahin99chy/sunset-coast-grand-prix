@@ -39,7 +39,7 @@ function writeBest(v) {
 
 /**
  * A fresh race: the circuit, the scenery, the player at the back of the
- * grid and nine rivals ahead of them.
+ * grid and eleven rivals ahead of them.
  */
 export function createGame() {
   const circuit = buildCircuit();
@@ -76,15 +76,14 @@ export function createGame() {
   return game;
 }
 
-/** Cars on the grid: rivals ahead, the player at the back. Spacing is 6
- * samples so all ten cars sit on the main straight (v3's 8-sample spacing
- * left the back rows on the Last Hairpin exit curve, where a car holding
- * the throttle with no steering ran off the north edge). */
+/** Cars on the grid: rivals ahead, the player at the back. Spacing is 5
+ * samples so all twelve cars sit on the main straight (grid-check-v5:
+ * minTx 0.9944, same as v4's 10-car layout at spacing 6). */
 function placeOnGrid(game) {
   const { circuit } = game;
   game.rivals = RIVALS.map((def, i) => createRival(circuit, def, i));
   const count = circuit.count;
-  const startIndex = (count - 8 - RIVALS.length * 6 + count) % count;
+  const startIndex = (count - 8 - RIVALS.length * 5 + count) % count;
   game.player = createCar(circuit, startIndex, -28);
   game.player.boostCd = 0;
   game.player.oilCd = 0;
@@ -181,7 +180,7 @@ export function raceOrder(game) {
   return entries;
 }
 
-/** The player's position, 1 to 10. */
+/** The player's position, 1 to 12. */
 export function playerPosition(game) {
   return raceOrder(game).findIndex((e) => e.player) + 1;
 }
@@ -291,10 +290,12 @@ export function updateGame(game, input, audio, dt) {
   game.raceTime += dt;
   game.lapTime += dt;
 
-  // Rivals race their own race, on the same distance.
+  // Rivals race their own race, on the same distance. The field (player
+  // + rivals) is passed in so a rival can pull out to pass on a straight.
   const playerProgress = game.playerDistance / circuit.count;
+  const field = [player, ...game.rivals.map((r) => r.car)];
   for (const r of game.rivals) {
-    updateRival(r, circuit, dt, playerProgress, game.features);
+    updateRival(r, circuit, dt, playerProgress, game.features, field);
     trackFeatureHit(game, r.car, game.raceTime);
     r.distance += forwardDelta(circuit, r.prevIndex, r.car.nearestIndex);
     r.prevIndex = r.car.nearestIndex;
@@ -346,7 +347,7 @@ function finishRace(game, audio) {
       const gap = Math.max(0, (game.playerDistance - e.distance) / 620);
       time = totalTime + gap;
     }
-    return { name: e.name, player: e.player, time };
+    return { name: e.name, number: e.number, color: e.color, player: e.player, time };
   });
   rows.sort((a, b) => a.time - b.time);
   game.results = { rows, totalTime, bestLap: game.bestLap };
