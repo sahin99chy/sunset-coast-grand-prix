@@ -8,7 +8,7 @@
 // A lap is one full loop past the line; a lap counts only after all three
 // checkpoint gates, at a quarter, a half and three quarters of the lap.
 
-import { buildCircuit, checkpointIndices, makeDecorations } from './track.js';
+import { buildCircuit, checkpointIndices, makeDecorations, makeTrackFeatures } from './track.js';
 import { createCar, updateCar, forwardSpeed, speedKmh } from './car.js';
 import { RIVALS, createRival, updateRival } from './rivals.js';
 
@@ -44,9 +44,11 @@ function writeBest(v) {
 export function createGame() {
   const circuit = buildCircuit();
   const decorations = makeDecorations(circuit);
+  const features = makeTrackFeatures(circuit);
   const game = {
     circuit,
     decorations,
+    features,
     state: 'menu',
     player: null,
     rivals: [],
@@ -65,6 +67,9 @@ export function createGame() {
     results: null,
     playerDistance: 0,
     playerFloor: 0,
+    sectorStart: 0,
+    currentSector: 1,
+    lastSector: null,
   };
   placeOnGrid(game);
   return game;
@@ -75,8 +80,10 @@ function placeOnGrid(game) {
   const { circuit } = game;
   game.rivals = RIVALS.map((def, i) => createRival(circuit, def, i));
   const count = circuit.count;
-  const startIndex = (count - 10 - 3 * 14 + count) % count;
+  const startIndex = (count - 10 - RIVALS.length * 10 + count) % count;
   game.player = createCar(circuit, startIndex, -28);
+  game.player.boostCd = 0;
+  game.player.oilCd = 0;
   game.playerDistance = game.player.nearestIndex;
   game.playerFloor = Math.floor(game.playerDistance / count);
   game.prevIndex = game.player.nearestIndex;
@@ -85,7 +92,49 @@ function placeOnGrid(game) {
     r.prevIndex = r.car.nearestIndex;
     r.floor = Math.floor(r.distance / count);
     r.finishTime = null;
+    r.car.boostCd = 0;
+    r.car.oilCd = 0;
   }
+}
+
+/**
+ * Boost pads and oil slicks. A pad is a burst of speed with a shower of
+ * sparks; a slick kills the grip for a moment. Cooldowns keep one pad from
+ * firing twice in a row.
+ */
+function trackFeatureHit(game, car, now) {
+  const { features, circuit } = game;
+  for (const pad of features.boostPads) {
+    const ps = circuit.samples[pad.index];
+    const dx = car.x - (ps.x + ps.nx * pad.side);
+    const dy = car.y - (ps.y + ps.ny * pad.side);
+    if (dx * dx + dy * dy < 42 * 42 && now > (car.boostCd || 0)) {
+      car.boostCd = now + 3;
+      const fx = Math.cos(car.heading);
+      const fy = Math.sin(car.heading);
+      const sp = Math.hypot(car.vx, car.vy);
+      const add = Math.min(200, 760 - sp);
+      if (add > 0) {
+        car.vx += fx * add;
+        car.vy += fy * add;
+      }
+      for (let i = 0; i < 8; i++) {
+        game.particles.push({ kind: 'spark', x: car.x - fx * 20, y: car.y - fy * 20, vx: -fx * 120 + (Math.random() - 0.5) * 120, vy: -fy * 120 + (Math.random() - 0.5) * 120, r: 2, life: 1 });
+      }
+      return 'boost';
+    }
+  }
+  for (const slick of features.oilSlicks) {
+    const ss = circuit.samples[slick.index];
+    const dx = car.x - (ss.x + ss.nx * slick.side);
+    const dy = car.y - (ss.y + ss.ny * slick.side);
+    if (dx * dx + dy * dy < 34 * 34 && now > (car.oilCd || 0) && car.slip <= 0) {
+      car.oilCd = now + 4;
+      car.slip = 1.5;
+      return 'oil';
+    }
+  }
+  return null;
 }
 
 /** Forward steps along the centre line since last frame, wrap-aware. */
@@ -111,6 +160,9 @@ export function startRace(game, audio) {
   game.state = 'countdown';
   game.countdown = 0;
   game.countdownStep = -1;
+  game.sectorStart = 0;
+  game.currentSector = 1;
+  game.lastSector = null;
   if (audio) audio.ensure();
 }
 
@@ -124,7 +176,7 @@ export function raceOrder(game) {
   return entries;
 }
 
-/** The player's position, 1 to 4. */
+/** The player's position, 1 to 6. */
 export function playerPosition(game) {
   return raceOrder(game).findIndex((e) => e.player) + 1;
 }
@@ -154,6 +206,7 @@ export function updateGame(game, input, audio, dt) {
   const prevX = player.x;
   const prevY = player.y;
   updateCar(player, input, circuit, dt);
+  if (trackFeatureHit(game, player, game.raceTime) === 'boost' && audio) audio.boost();
 
   // Skid marks and smoke from the rear wheels while drifting.
   if (player.drifting) {
@@ -184,6 +237,12 @@ export function updateGame(game, input, audio, dt) {
   for (let i = 0; i < 3; i++) {
     if (!game.checkpoints[i] && game.playerDistance >= lapBase + cps[i]) {
       game.checkpoints[i] = true;
+      // Sectors: sector 1 ends at checkpoint 1, sector 2 at checkpoint 2.
+      if (i < 2) {
+        game.lastSector = game.lapTime - game.sectorStart;
+        game.sectorStart = game.lapTime;
+        game.currentSector = i + 2;
+      }
     }
   }
   if (floor !== game.playerFloor) {
@@ -192,17 +251,22 @@ export function updateGame(game, input, audio, dt) {
       // First crossing of the line: lap 1 timing starts here, so the run
       // from the grid does not count against the first lap.
       game.lapTime = 0;
+      game.sectorStart = 0;
+      game.currentSector = 1;
     }
     // A lap line was crossed. Lap 1 begins at the first crossing; later
     // crossings close a lap, but only when every checkpoint was visited.
     if (floor >= 2 && game.checkpoints.every(Boolean)) {
       game.lapTimes.push(game.lapTime);
+      game.lastSector = game.lapTime - game.sectorStart;
       if (audio) audio.chime();
       if (game.bestLap === null || game.lapTime < game.bestLap) {
         game.bestLap = game.lapTime;
         writeBest(game.lapTime);
       }
       game.lapTime = 0;
+      game.sectorStart = 0;
+      game.currentSector = 1;
       if (game.lap >= TOTAL_LAPS) {
         finishRace(game, audio);
         return null;
@@ -219,6 +283,7 @@ export function updateGame(game, input, audio, dt) {
   const playerProgress = game.playerDistance / circuit.count;
   for (const r of game.rivals) {
     updateRival(r, circuit, dt, playerProgress);
+    trackFeatureHit(game, r.car, game.raceTime);
     r.distance += forwardDelta(circuit, r.prevIndex, r.car.nearestIndex);
     r.prevIndex = r.car.nearestIndex;
     const rfloor = Math.floor(r.distance / circuit.count);
@@ -278,15 +343,24 @@ function finishRace(game, audio) {
 /** Numbers for the HUD, every frame. */
 export function hudState(game) {
   const order = raceOrder(game);
+  const playerIndex = order.findIndex((e) => e.player);
+  let gapAhead = 0;
+  if (playerIndex > 0) {
+    gapAhead = Math.max(0, (order[playerIndex - 1].distance - game.playerDistance) / 620);
+  }
   return {
     circuit: game.circuit,
     lap: game.lap,
     totalLaps: TOTAL_LAPS,
-    position: order.findIndex((e) => e.player) + 1,
+    position: playerIndex + 1,
     speedKmh: speedKmh(game.player),
     raceTime: game.raceTime,
     lapTime: game.lapTime,
     bestLap: game.bestLap,
     cars: order.map((e) => ({ x: e.car.x, y: e.car.y, color: e.color, player: e.player })),
+    order: order.map((e) => ({ name: e.name, number: e.number, color: e.color, player: e.player })),
+    gapAhead,
+    sector: game.currentSector,
+    lastSector: game.lastSector,
   };
 }
