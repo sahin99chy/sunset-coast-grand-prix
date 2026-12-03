@@ -64,6 +64,13 @@ export function createGame() {
     skids: [],
     particles: [],
     shake: 0,
+    // v6 counters, for the playthrough log and the dossier: how many
+    // boosts the player fired, how many the rivals fired, how many places
+    // the player gained (counted in main.js, where the slam fires).
+    overtakes: 0,
+    boosts: 0,
+    rivalBoosts: 0,
+    boostKeyPrev: false,
     finished: false,
     results: null,
     playerDistance: 0,
@@ -85,8 +92,16 @@ function placeOnGrid(game) {
   const count = circuit.count;
   const startIndex = (count - 8 - RIVALS.length * 5 + count) % count;
   game.player = createCar(circuit, startIndex, -28);
+  game.player.isPlayer = true;
   game.player.boostCd = 0;
   game.player.oilCd = 0;
+  game.player.boostMeter = 0;
+  game.player.boostT = 0;
+  game.player.boosting = false;
+  game.overtakes = 0;
+  game.boosts = 0;
+  game.rivalBoosts = 0;
+  game.boostKeyPrev = false;
   game.playerDistance = game.player.nearestIndex;
   game.playerFloor = Math.floor(game.playerDistance / count);
   game.prevIndex = game.player.nearestIndex;
@@ -97,6 +112,10 @@ function placeOnGrid(game) {
     r.finishTime = null;
     r.car.boostCd = 0;
     r.car.oilCd = 0;
+    r.car.boostMeter = 0;
+    r.car.boostT = 0;
+    r.car.boosting = false;
+    r.wasBoosting = false;
   }
 }
 
@@ -210,9 +229,58 @@ export function updateGame(game, input, audio, dt) {
   const prevX = player.x;
   const prevY = player.y;
   updateCar(player, input, circuit, dt);
-  if (trackFeatureHit(game, player, game.raceTime) === 'boost' && audio) {
-    audio.boost();
-    audio.whoosh();
+  if (trackFeatureHit(game, player, game.raceTime) === 'boost') {
+    // A pad charges the boost meter, it does not fire it.
+    player.boostMeter = Math.min(100, player.boostMeter + 35);
+    if (audio) {
+      audio.boost();
+      audio.whoosh();
+    }
+  }
+
+  // The boost meter: slow passive fill, a faster fill from drafting
+  // (within 14 samples of the car ahead and close in the world), and
+  // +35 from a pad. Shift fires it, edge-based, only when it is full.
+  player.boostMeter = Math.min(100, player.boostMeter + 2 * dt);
+  {
+    const order = raceOrder(game);
+    const pi = order.findIndex((e) => e.player);
+    if (pi > 0) {
+      const ahead = order[pi - 1];
+      const gap = ahead.distance - game.playerDistance;
+      const dx = ahead.car.x - player.x;
+      const dy = ahead.car.y - player.y;
+      if (gap > 0 && gap < 14 && dx * dx + dy * dy < 90 * 90) {
+        player.boostMeter = Math.min(100, player.boostMeter + 10 * dt);
+      }
+    }
+  }
+  if (input.boost && !game.boostKeyPrev && player.boostMeter >= 100 && player.boostT <= 0) {
+    player.boostT = 1.1;
+    player.boostMeter = 0;
+    game.boosts++;
+    game.shake = Math.max(game.shake, 6);
+    if (audio) {
+      audio.boost();
+      audio.whoosh();
+    }
+  }
+  game.boostKeyPrev = !!input.boost;
+  // Boost flames from the exhaust while the boost is firing.
+  if (player.boosting) {
+    const fx = Math.cos(player.heading);
+    const fy = Math.sin(player.heading);
+    for (let i = 0; i < 3; i++) {
+      game.particles.push({
+        kind: 'flame',
+        x: player.x - fx * 20 + (Math.random() - 0.5) * 10,
+        y: player.y - fy * 20 + (Math.random() - 0.5) * 10,
+        vx: -fx * 160 + (Math.random() - 0.5) * 60,
+        vy: -fy * 160 + (Math.random() - 0.5) * 60,
+        r: 7 + Math.random() * 4,
+        life: 0.6,
+      });
+    }
   }
 
   // Skid marks and smoke from the rear wheels while drifting.
@@ -284,6 +352,9 @@ export function updateGame(game, input, audio, dt) {
       }
       game.lap++;
       game.checkpoints = [false, false, false];
+      // The final lap: the crowd roars as the banner goes up, on top of
+      // the fireworks and the dusk the third lap already brings.
+      if (game.lap === 3 && audio) audio.roar();
     }
   }
 
@@ -296,7 +367,27 @@ export function updateGame(game, input, audio, dt) {
   const field = [player, ...game.rivals.map((r) => r.car)];
   for (const r of game.rivals) {
     updateRival(r, circuit, dt, playerProgress, game.features, field);
-    trackFeatureHit(game, r.car, game.raceTime);
+    if (trackFeatureHit(game, r.car, game.raceTime) === 'boost') {
+      r.car.boostMeter = Math.min(100, r.car.boostMeter + 35);
+    }
+    // Rival boost flames, and the counter on the rising edge.
+    if (r.car.boosting) {
+      const fx = Math.cos(r.car.heading);
+      const fy = Math.sin(r.car.heading);
+      for (let i = 0; i < 2; i++) {
+        game.particles.push({
+          kind: 'flame',
+          x: r.car.x - fx * 20 + (Math.random() - 0.5) * 10,
+          y: r.car.y - fy * 20 + (Math.random() - 0.5) * 10,
+          vx: -fx * 160 + (Math.random() - 0.5) * 60,
+          vy: -fy * 160 + (Math.random() - 0.5) * 60,
+          r: 7 + Math.random() * 4,
+          life: 0.6,
+        });
+      }
+      if (!r.wasBoosting) game.rivalBoosts++;
+    }
+    r.wasBoosting = r.car.boosting;
     r.distance += forwardDelta(circuit, r.prevIndex, r.car.nearestIndex);
     r.prevIndex = r.car.nearestIndex;
     const rfloor = Math.floor(r.distance / circuit.count);
@@ -376,6 +467,8 @@ export function hudState(game) {
     sector: game.currentSector,
     lastSector: game.lastSector,
     features: game.features,
+    boostMeter: game.player.boostMeter,
+    boosting: game.player.boosting,
     raceTimeMs: game.raceTime,
   };
 }
