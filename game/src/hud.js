@@ -45,6 +45,7 @@ export function createHud(doc) {
   const boostFill = el('boost-fill');
   const boostChip = el('boost-chip');
   const boostLabel = el('boost-label');
+  const draftChip = el('draft-chip');
   const slamEl = el('slam');
   const slamTitle = el('slam-title');
   const slamSub = el('slam-sub');
@@ -171,6 +172,9 @@ export function createHud(doc) {
         if (boostChip) boostChip.classList.toggle('ready', ready);
         if (boostLabel) boostLabel.textContent = ready ? 'BOOST READY' : 'BOOST';
       }
+      // The drafting chip: lights up while the player is tucked behind a
+      // rival, so the slipstream reads on the HUD as well as on the road.
+      if (draftChip) draftChip.classList.toggle('on', !!state.drafting);
       towerEl.innerHTML = state.order
         .map((e, i) => `<div class="tower-row ${e.player ? 'you' : ''}"><span class="tower-pos">P${i + 1}</span><span class="tower-dot" style="background:${e.color}"></span><span class="tower-name">${e.name}</span><span class="tower-num">#${e.number}</span><span class="tower-gap">${e.gap === null || e.gap === undefined ? '—' : `+${e.gap.toFixed(1)}s`}</span></div>`)
         .join('');
