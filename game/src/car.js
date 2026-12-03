@@ -29,6 +29,10 @@ export function createCar(circuit, sampleIndex, lateralOffset = 0) {
     scraping: false,
     onKerb: false,
     slip: 0, // seconds of lost grip left after an oil slick
+    isPlayer: false, // set for the player's car in placeOnGrid
+    boostT: 0, // seconds of boost left (0 when not boosting)
+    boostMeter: 0, // 0-100; full means Shift fires a boost
+    boosting: false, // true while a boost is firing
     nearestIndex: sampleIndex,
     distance: Math.abs(lateralOffset),
   };
@@ -87,6 +91,22 @@ export function updateCar(car, input, circuit, dt) {
         car.vx *= scale;
         car.vy *= scale;
       }
+    }
+  }
+
+  // Boost: a short, hard shove along the nose while the boost lasts. The
+  // pull tapers off toward 780 so the car tops out well above its normal
+  // 620, and the grass drag still kills it off road. The meter and the
+  // trigger live in game.js / rivals.js; here the boost is just physics.
+  car.boosting = false;
+  if (car.boostT > 0) {
+    car.boostT = Math.max(0, car.boostT - dt);
+    car.boosting = true;
+    const sp = forwardSpeed(car);
+    const pull = 760 * (1 - clamp(sp / 780, 0, 1));
+    if (pull > 0) {
+      car.vx += fx * pull * dt;
+      car.vy += fy * pull * dt;
     }
   }
 
