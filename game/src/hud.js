@@ -42,7 +42,14 @@ export function createHud(doc) {
   const pauseEl = el('pause');
   const mapCanvas = el('minimap');
   const mapCtx = mapCanvas.getContext('2d');
+  const boostFill = el('boost-fill');
+  const boostChip = el('boost-chip');
+  const boostLabel = el('boost-label');
+  const slamEl = el('slam');
+  const slamTitle = el('slam-title');
+  const slamSub = el('slam-sub');
   let bannerTimer = 0;
+  let slamTimer = 0;
 
   /** The track outline, drawn once, then the dots move over it. */
   function drawMinimap(circuit, cars, features, time) {
@@ -117,6 +124,19 @@ export function createHud(doc) {
         mapCtx.fill();
       }
     }
+    // The bridge lagoon as a blue diamond at the bridge midpoint.
+    if (features && features.bridge) {
+      mapCtx.fillStyle = '#4aa8d8';
+      const bx = px(features.bridge.midIndex);
+      const by = py(features.bridge.midIndex);
+      mapCtx.beginPath();
+      mapCtx.moveTo(bx, by - 5);
+      mapCtx.lineTo(bx + 5, by);
+      mapCtx.lineTo(bx, by + 5);
+      mapCtx.lineTo(bx - 5, by);
+      mapCtx.closePath();
+      mapCtx.fill();
+    }
     for (const c of cars) {
       mapCtx.fillStyle = c.color;
       mapCtx.beginPath();
@@ -135,13 +155,22 @@ export function createHud(doc) {
     update(state) {
       lapEl.textContent = `LAP ${Math.min(state.lap, state.totalLaps)}/${state.totalLaps}`;
       posEl.textContent = `P${state.position}`;
-      posEl.className = state.position === 1 ? 'pos first' : 'pos';
+      // Toggle 'first' instead of resetting className, so the 'flash'
+      // class the overtake slam adds survives the next frame.
+      posEl.classList.toggle('first', state.position === 1);
       speedEl.textContent = String(state.speedKmh);
       raceTimeEl.textContent = formatTime(state.raceTime);
       lapTimeEl.textContent = formatTime(state.lapTime);
       bestEl.textContent = state.bestLap ? formatTime(state.bestLap) : '--:--.-';
       gapEl.textContent = state.gapAhead > 0 ? `+${state.gapAhead.toFixed(1)}s` : '---';
       sectorEl.textContent = `S${state.sector}${state.lastSector ? ` ${formatTime(state.lastSector)}` : ''}`;
+      // The boost meter: fills from pads, drafting and time; READY at 100.
+      if (boostFill) {
+        boostFill.style.width = `${Math.round(state.boostMeter || 0)}%`;
+        const ready = (state.boostMeter || 0) >= 100;
+        if (boostChip) boostChip.classList.toggle('ready', ready);
+        if (boostLabel) boostLabel.textContent = ready ? 'BOOST READY' : 'BOOST';
+      }
       towerEl.innerHTML = state.order
         .map((e, i) => `<div class="tower-row ${e.player ? 'you' : ''}"><span class="tower-pos">P${i + 1}</span><span class="tower-dot" style="background:${e.color}"></span><span class="tower-name">${e.name}</span><span class="tower-num">#${e.number}</span><span class="tower-gap">${e.gap === null || e.gap === undefined ? '—' : `+${e.gap.toFixed(1)}s`}</span></div>`)
         .join('');
@@ -159,6 +188,24 @@ export function createHud(doc) {
     },
     hideBanner() {
       bannerEl.classList.add('hidden');
+    },
+
+    /** A big centre slam: "OVERTAKE! P11", popping once and fading. */
+    slam(title, sub = '') {
+      slamTitle.textContent = title;
+      slamSub.textContent = sub;
+      slamEl.classList.remove('hidden');
+      slamEl.classList.remove('pop');
+      void slamEl.offsetWidth; // restart the animation
+      slamEl.classList.add('pop');
+      clearTimeout(slamTimer);
+      slamTimer = setTimeout(() => slamEl.classList.add('hidden'), 900);
+    },
+    /** Flash the position chip when the player gains a place. */
+    posFlash() {
+      posEl.classList.remove('flash');
+      void posEl.offsetWidth;
+      posEl.classList.add('flash');
     },
 
     /** The 3-2-1-GO lights. Pass 0 for GO. The red light dots light one
