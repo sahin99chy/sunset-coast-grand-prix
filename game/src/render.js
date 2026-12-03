@@ -145,6 +145,44 @@ function drawFloodlightPools(ctx, circuit, decorations, features) {
   }
 }
 
+/** Fireworks over the sea and the main grandstand on the final lap: four
+ * bursts on a slow cycle, so the last straight always has colour in the
+ * sky. Render-only; the phases are chosen so a staged lap-3 shot at
+ * time 4.2 catches two bursts mid-bloom. */
+function drawFireworks(ctx, time) {
+  const bursts = [
+    { x: 1000, y: 1630, color: '#f5b83d', offset: 0 },
+    { x: 1500, y: 1660, color: '#e84a8a', offset: 0.75 },
+    { x: 2000, y: 1640, color: '#29e6ff', offset: 1.5 },
+    { x: 1250, y: 1300, color: '#f5f1e6', offset: 2.25 },
+  ];
+  const cycle = 3.0;
+  const window = 1.8;
+  for (const b of bursts) {
+    const phase = (time + b.offset) % cycle;
+    if (phase >= window) continue;
+    const spread = phase * 46;
+    const alpha = Math.max(0.3, 1 - phase / window);
+    if (phase < 0.25) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = b.color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2.5;
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + b.offset;
+      ctx.beginPath();
+      ctx.moveTo(b.x + Math.cos(a) * spread * 0.55, b.y + Math.sin(a) * spread * 0.55);
+      ctx.lineTo(b.x + Math.cos(a) * spread, b.y + Math.sin(a) * spread);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
 /** The checkered start/finish line across the road at sample 0. */
 function drawStartLine(ctx, circuit) {
   const s = circuit.samples[0];
@@ -402,11 +440,12 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Yachts in the sea, bobbing gently.
+  // Yachts in the sea, bobbing gently and drifting slowly along the coast.
   for (const y of decorations.yachts) {
     const bob = Math.sin(view.time * 0.9 + y.phase) * 3;
+    const drift = Math.sin(view.time * 0.06 + y.phase) * 46;
     ctx.save();
-    ctx.translate(y.x, y.y + bob);
+    ctx.translate(y.x + drift, y.y + bob);
     ctx.fillStyle = '#7a3b2e';
     ctx.beginPath();
     ctx.moveTo(-y.size, 0);
@@ -428,6 +467,33 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.lineTo(y.size * 0.75, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  // A speedboat crossing the sea, wake trailing behind it.
+  {
+    const bx = 480 + ((view.time * 90) % 1900);
+    const by = 1648;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, 4);
+    ctx.lineTo(-52, 16);
+    ctx.moveTo(-14, 4);
+    ctx.lineTo(-52, -8);
+    ctx.stroke();
+    ctx.fillStyle = '#f5f1e6';
+    ctx.beginPath();
+    ctx.moveTo(-16, -4);
+    ctx.lineTo(16, -4);
+    ctx.lineTo(10, 5);
+    ctx.lineTo(-10, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#2e7f8a';
+    ctx.fillRect(-2, -8, 8, 4);
     ctx.restore();
   }
 
@@ -575,6 +641,8 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.fillText('SUNSET COAST', 0, 0);
     ctx.restore();
   }
+  // Fireworks on the final lap, over the sea and the main grandstand.
+  if ((view.lap || 1) >= 3) drawFireworks(ctx, view.time);
   ctx.restore();
 
   // Dusk deepens as the race goes on: lap 1 is golden hour, lap 3 is
