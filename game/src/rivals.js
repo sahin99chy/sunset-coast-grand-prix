@@ -95,6 +95,21 @@ function aimPoint(rival, circuit, features, field) {
       lateral = Math.max(-48, Math.min(48, lateral + shift));
     }
   }
+  // Defensive blocking: on a straight, at speed, with the player closing
+  // just behind in the same lane, shift toward the player's lane so the
+  // pass has to go around. A small nudge (18) inside the same clamp, so
+  // the block is a jostle, never a swerve across the track.
+  if (field && speed > 300 && Math.abs(at.curvature) < 0.02) {
+    for (const other of field) {
+      if (!other.isPlayer || other === car) continue;
+      const d = (car.nearestIndex - other.nearestIndex + count) % count;
+      if (d <= 0 || d > 26) continue;
+      const diff = lateralOf(other, circuit) - lateral;
+      if (Math.abs(diff) > 50) continue;
+      lateral = Math.max(-48, Math.min(48, lateral + Math.sign(diff) * 18));
+      break;
+    }
+  }
   return {
     x: at.x + at.nx * lateral,
     y: at.y + at.ny * lateral,
@@ -140,5 +155,15 @@ export function updateRival(rival, circuit, dt, playerLapProgress, features, fie
     right: turn > 0.05,
     handbrake: false,
   };
+  // The rival boost: the meter fills slowly on its own (pads fill it
+  // faster, in game.js), and when it is full on a straight at speed the
+  // rival fires it, the same 1.1 s boost the player gets. The trigger is
+  // edge-based through the meter: firing empties it, so it cannot retrigger
+  // until it fills again.
+  car.boostMeter = Math.min(100, (car.boostMeter || 0) + 6 * dt);
+  if (car.boostMeter >= 100 && car.boostT <= 0 && speed > 300 && aim.bend < 0.02) {
+    car.boostT = 1.1;
+    car.boostMeter = 0;
+  }
   updateCar(car, input, circuit, dt);
 }
