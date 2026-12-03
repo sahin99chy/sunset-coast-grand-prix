@@ -11,6 +11,7 @@ export function createAudio() {
   let engineFilter = null;
   let skidSrc = null;
   let skidGain = null;
+  let noiseBuffer = null;
   let muted = false;
 
   function ensure() {
@@ -44,7 +45,32 @@ export function createAudio() {
     skidGain.gain.value = 0;
     skidSrc.connect(band).connect(skidGain).connect(ctx.destination);
     skidSrc.start();
+    // A shared white-noise buffer for the crowd cheer and the boost whoosh.
+    const cheerNoise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const cdata = cheerNoise.getChannelData(0);
+    for (let i = 0; i < cdata.length; i++) cdata[i] = Math.random() * 2 - 1;
+    noiseBuffer = cheerNoise;
     return true;
+  }
+
+  /** A burst of shaped noise: `dur` seconds, bandpass sweeping
+   * `freqStart` -> `freqEnd`, peaking at `vol`. */
+  function noiseBurst(dur, freqStart, freqEnd, vol) {
+    if (!ctx || muted || !noiseBuffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.8;
+    band.frequency.setValueAtTime(freqStart, ctx.currentTime);
+    band.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + dur * 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    src.connect(band).connect(gain).connect(ctx.destination);
+    src.start(ctx.currentTime);
+    src.stop(ctx.currentTime + dur + 0.05);
   }
 
   function tone(freq, at, dur, type = 'sine', vol = 0.16) {
@@ -98,11 +124,21 @@ export function createAudio() {
       tone(990, 0.12, 0.3);
     },
 
-    /** Boost pad: a quick rising zap. */
+    /** Boost pad: a quick rising zap, plus a whoosh of air. */
     boost() {
       tone(440, 0, 0.1, 'sawtooth', 0.1);
       tone(880, 0.07, 0.14, 'sawtooth', 0.1);
       tone(1760, 0.14, 0.18, 'sawtooth', 0.08);
+    },
+
+    /** The whoosh under a boost pad. */
+    whoosh() {
+      noiseBurst(0.4, 500, 2600, 0.14);
+    },
+
+    /** The crowd swells when a lap is done. */
+    cheer() {
+      noiseBurst(1.8, 900, 1400, 0.12);
     },
 
     /** The finish: a short rising arpeggio. */
