@@ -13,26 +13,54 @@ export const RIVALS = [
   { name: 'Juno Park', number: 12, color: '#e84a8a', dark: '#8f2352', skill: 0.97, weave: 0.025, phase: 0.4 },
   { name: 'Sofia Reyes', number: 44, color: '#7a5cff', dark: '#3d2a8f', skill: 0.95, weave: 0.019, phase: 2.9 },
   { name: 'Tomas Lindqvist', number: 9, color: '#ff8c1a', dark: '#8f4a08', skill: 0.93, weave: 0.023, phase: 5.6 },
+  { name: 'Ana Duarte', number: 33, color: '#2ee6a8', dark: '#0f7a58', skill: 0.91, weave: 0.019, phase: 3.3 },
+  { name: 'Felix Brandt', number: 17, color: '#ff5c5c', dark: '#8f2020', skill: 0.89, weave: 0.022, phase: 0.9 },
 ];
 
-/** A rival on the grid, `slot` places 0..4 ahead of the player. */
+/** A rival on the grid, `slot` places 0..6 ahead of the player. */
 export function createRival(circuit, def, slot) {
   const count = circuit.count;
-  const startIndex = (count - 10 - slot * 10 + count) % count;
+  const startIndex = (count - 8 - slot * 8 + count) % count;
   const car = createCar(circuit, startIndex, slot % 2 === 0 ? -28 : 28);
   return { ...def, car, offset: 0, targetSpeed: 0 };
 }
 
-/** Where a rival wants to be, a little way up the road, on their own line. */
-function aimPoint(rival, circuit) {
+/**
+ * Where a rival wants to be, a little way up the road, on their own line.
+ * The line is a real racing line now: the aim point shifts toward the
+ * inside of the corner ahead (signed curvature over the next 20 samples)
+ * and back toward the centre on the exit, on top of each driver's own
+ * weave. A boost pad inside the lookahead pulls the line toward it.
+ */
+function aimPoint(rival, circuit, features) {
   const car = rival.car;
   const speed = Math.abs(forwardSpeed(car));
   const lookahead = Math.round(10 + speed * 0.045);
-  const at = circuit.samples[(car.nearestIndex + lookahead) % circuit.count];
+  const count = circuit.count;
+  const aimIdx = (car.nearestIndex + lookahead) % count;
+  const at = circuit.samples[aimIdx];
+  // Signed curvature ahead: positive bends right (toward +normal), so a
+  // positive sum moves the aim to the inside of the coming corner.
+  let curvSum = 0;
+  for (let k = 0; k < 20; k++) {
+    curvSum += circuit.samples[(aimIdx + k) % count].curvature;
+  }
+  const lineShift = Math.max(-34, Math.min(34, curvSum * 30));
   const sway = Math.sin(car.nearestIndex * rival.weave + rival.phase) * 26;
+  let padBias = 0;
+  if (features) {
+    for (const pad of features.boostPads) {
+      let d = (pad.index - car.nearestIndex + count) % count;
+      if (d > 0 && d <= lookahead + 30) {
+        padBias = pad.side * 0.5;
+        break;
+      }
+    }
+  }
+  const lateral = Math.max(-48, Math.min(48, sway + lineShift + padBias));
   return {
-    x: at.x + at.nx * sway,
-    y: at.y + at.ny * sway,
+    x: at.x + at.nx * lateral,
+    y: at.y + at.ny * lateral,
     bend: Math.abs(at.curvature),
   };
 }
@@ -49,9 +77,9 @@ function angleDifference(a, b) {
  * corners, and gets a small pace nudge when the player pulls away or
  * drops back, so the race never spreads out into a procession.
  */
-export function updateRival(rival, circuit, dt, playerLapProgress) {
+export function updateRival(rival, circuit, dt, playerLapProgress, features) {
   const car = rival.car;
-  const aim = aimPoint(rival, circuit);
+  const aim = aimPoint(rival, circuit, features);
   const want = Math.atan2(aim.y - car.y, aim.x - car.x);
   const turn = angleDifference(want, car.heading);
 
