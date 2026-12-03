@@ -8,17 +8,17 @@ import { createCar, updateCar, forwardSpeed } from './car.js';
 
 /** The field, quickest last so the player starts at the back of the grid. */
 export const RIVALS = [
-  { name: 'Kofi Ade', number: 23, color: '#a8d420', dark: '#5c7a08', skill: 1.0, weave: 0.021, phase: 1.7 },
-  { name: 'Mara Voss', number: 7, color: '#19c2b8', dark: '#0a6e68', skill: 0.99, weave: 0.017, phase: 4.2 },
-  { name: 'Juno Park', number: 12, color: '#e84a8a', dark: '#8f2352', skill: 0.97, weave: 0.025, phase: 0.4 },
-  { name: 'Sofia Reyes', number: 44, color: '#7a5cff', dark: '#3d2a8f', skill: 0.95, weave: 0.019, phase: 2.9 },
-  { name: 'Tomas Lindqvist', number: 9, color: '#ff8c1a', dark: '#8f4a08', skill: 0.93, weave: 0.023, phase: 5.6 },
-  { name: 'Ana Duarte', number: 33, color: '#2ee6a8', dark: '#0f7a58', skill: 0.91, weave: 0.019, phase: 3.3 },
-  { name: 'Felix Brandt', number: 17, color: '#ff5c5c', dark: '#8f2020', skill: 0.89, weave: 0.022, phase: 0.9 },
-  { name: 'Nico Vidal', number: 5, color: '#3a7bff', dark: '#1e4a9f', skill: 0.87, weave: 0.02, phase: 5.1 },
-  { name: 'Lena Moreau', number: 27, color: '#e8e8e8', dark: '#8f8f8f', skill: 0.85, weave: 0.024, phase: 1.2 },
-  { name: 'Ines Costa', number: 21, color: '#c44ae8', dark: '#7a2a8f', skill: 0.83, weave: 0.02, phase: 2.2 },
-  { name: 'Omar Haddad', number: 63, color: '#3a9f5c', dark: '#1e5c34', skill: 0.81, weave: 0.026, phase: 4.8 },
+  { name: 'Kofi Ade', number: 23, color: '#a8d420', dark: '#5c7a08', skill: 1.0, weave: 0.021, phase: 1.7, livery: 'stripe' },
+  { name: 'Mara Voss', number: 7, color: '#19c2b8', dark: '#0a6e68', skill: 0.99, weave: 0.017, phase: 4.2, livery: 'bands' },
+  { name: 'Juno Park', number: 12, color: '#e84a8a', dark: '#8f2352', skill: 0.97, weave: 0.025, phase: 0.4, livery: 'twotone' },
+  { name: 'Sofia Reyes', number: 44, color: '#7a5cff', dark: '#3d2a8f', skill: 0.95, weave: 0.019, phase: 2.9, livery: 'checker' },
+  { name: 'Tomas Lindqvist', number: 9, color: '#ff8c1a', dark: '#8f4a08', skill: 0.93, weave: 0.023, phase: 5.6, livery: 'flash' },
+  { name: 'Ana Duarte', number: 33, color: '#2ee6a8', dark: '#0f7a58', skill: 0.91, weave: 0.019, phase: 3.3, livery: 'stripe' },
+  { name: 'Felix Brandt', number: 17, color: '#ff5c5c', dark: '#8f2020', skill: 0.89, weave: 0.022, phase: 0.9, livery: 'bands' },
+  { name: 'Nico Vidal', number: 5, color: '#3a7bff', dark: '#1e4a9f', skill: 0.87, weave: 0.02, phase: 5.1, livery: 'twotone' },
+  { name: 'Lena Moreau', number: 27, color: '#e8e8e8', dark: '#8f8f8f', skill: 0.85, weave: 0.024, phase: 1.2, livery: 'checker' },
+  { name: 'Ines Costa', number: 21, color: '#c44ae8', dark: '#7a2a8f', skill: 0.83, weave: 0.02, phase: 2.2, livery: 'flash' },
+  { name: 'Omar Haddad', number: 63, color: '#3a9f5c', dark: '#1e5c34', skill: 0.81, weave: 0.026, phase: 4.8, livery: 'stripe' },
 ];
 
 /** A rival on the grid, `slot` places 0..10 ahead of the player. Spacing
