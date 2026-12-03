@@ -112,7 +112,50 @@ function drawKerbs(ctx, circuit) {
   }
 }
 
-/** One palm: a leaning trunk and a crown of broad leaves. */
+/** Boost pads: cyan chevrons on the road, pointing the way. */
+function drawBoostPads(ctx, circuit, pads) {
+  for (const pad of pads) {
+    const s = circuit.samples[pad.index];
+    const cx = s.x + s.nx * pad.side;
+    const cy = s.y + s.ny * pad.side;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.atan2(s.ty, s.tx));
+    ctx.fillStyle = 'rgba(41, 230, 255, 0.9)';
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath();
+      ctx.moveTo(k * 16 - 4, -20);
+      ctx.lineTo(k * 16 + 8, 0);
+      ctx.lineTo(k * 16 - 4, 20);
+      ctx.lineTo(k * 16 + 2, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/** Oil slicks: dark glossy patches that cost you grip. */
+function drawOilSlicks(ctx, circuit, slicks) {
+  for (const slick of slicks) {
+    const s = circuit.samples[slick.index];
+    const cx = s.x + s.nx * slick.side;
+    const cy = s.y + s.ny * slick.side;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.atan2(s.ty, s.tx));
+    ctx.fillStyle = 'rgba(16, 12, 10, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 30, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(122, 92, 255, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24, 10, 0, 0.3, Math.PI * 1.6);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
 function drawPalm(ctx, palm) {
   ctx.save();
   ctx.translate(palm.x, palm.y);
@@ -224,6 +267,19 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
 
   drawKerbs(ctx, circuit);
   drawStartLine(ctx, circuit);
+  if (view.features) {
+    drawBoostPads(ctx, circuit, view.features.boostPads);
+    drawOilSlicks(ctx, circuit, view.features.oilSlicks);
+  }
+
+  // Cloud shadows on the ground, drifting with the clouds above.
+  for (const c of decorations.clouds) {
+    const cx = 320 + (((c.x + view.time * c.speed - 320) % 2160) + 2160) % 2160;
+    ctx.fillStyle = 'rgba(30, 20, 10, 0.10)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 70, c.y + 50, c.r, c.r * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Scenery.
   for (const t of decorations.tires) {
@@ -242,9 +298,16 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   ctx.fillRect(g.x, g.y, g.w, g.h);
   ctx.fillStyle = '#e8b13c';
   ctx.fillRect(g.x - 6, g.y - 10, g.w + 12, 10);
-  ctx.fillStyle = '#f5f1e6';
-  for (let i = 0; i < 8; i++) {
-    ctx.fillRect(g.x + 14 + i * 35, g.y + 12, 18, 22);
+  // The crowd: rows of fans in team colours, bobbing as the cars go past.
+  const crowdColors = ['#f5b83d', '#e84a8a', '#19c2b8', '#f5f1e6', '#a8d420', '#ff8c1a', '#7a5cff'];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 14; col++) {
+      const bob = Math.sin(view.time * 3 + col * 0.7 + row * 2.1) * 1.6;
+      ctx.fillStyle = crowdColors[(row * 14 + col) % crowdColors.length];
+      ctx.beginPath();
+      ctx.arc(g.x + 14 + col * 20, g.y + 11 + row * 12 + bob, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   for (const p of decorations.palms) drawPalm(ctx, p);
 
@@ -280,7 +343,30 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     drawCar(ctx, r.car, r.color, r.dark, r.number, r.braking);
   }
   drawCar(ctx, player, '#f5b83d', '#8a6a1f', 1, view.braking);
+
+  // Clouds drifting high above the circuit.
+  for (const c of decorations.clouds) {
+    const cx = 320 + (((c.x + view.time * c.speed - 320) % 2160) + 2160) % 2160;
+    ctx.fillStyle = `rgba(255, 248, 235, ${c.alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, c.y, c.r, c.r * 0.36, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + c.r * 0.5, c.y + 8, c.r * 0.6, c.r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
+
+  // Dusk deepens as the race goes on: lap 1 is golden hour, lap 3 is
+  // nearly night, with the sun low and the sky warm at the edges.
+  const lap = view.lap || 1;
+  if (lap > 1) {
+    const strength = lap === 2 ? 0.07 : 0.14;
+    const dusk = ctx.createLinearGradient(0, 0, 0, height);
+    dusk.addColorStop(0, `rgba(255, 120, 40, ${strength})`);
+    dusk.addColorStop(0.6, `rgba(120, 40, 120, ${strength * 0.7})`);
+    dusk.addColorStop(1, `rgba(30, 10, 60, ${strength})`);
+    ctx.fillStyle = dusk;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Speed lines at the screen edges when flat out.
   if (speed > 430) {
