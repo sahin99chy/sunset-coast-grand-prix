@@ -36,6 +36,9 @@ export function createHud(doc) {
   const menuBestEl = el('menu-best');
   const resultsEl = el('results');
   const resultsBody = el('results-body');
+  const resultsTitle = el('results-title');
+  const podiumEl = el('podium');
+  const resultsStats = el('results-stats');
   const pauseEl = el('pause');
   const mapCanvas = el('minimap');
   const mapCtx = mapCanvas.getContext('2d');
@@ -186,10 +189,21 @@ export function createHud(doc) {
       menuEl.classList.add('hidden');
     },
 
+    /** The podium: the top three on steps, then the full field with a
+     * colour dot per driver, and the race stats. The title celebrates a
+     * player win. Started P12, so the places-gained line is real. */
     showResults(rows, totalTime, bestLap) {
-      resultsBody.innerHTML = rows
-        .map((r, i) => `<div class="result-row ${r.player ? 'you' : ''}"><span>${i + 1}</span><span class="rname">${r.name}</span><span>${r.time}</span></div>`)
+      const playerPos = rows.findIndex((r) => r.player) + 1;
+      const gained = 12 - playerPos;
+      resultsTitle.textContent = playerPos === 1 ? 'You win the Grand Prix!' : 'Results';
+      const medalColors = ['#f5b83d', '#cfd4da', '#c47b4a'];
+      podiumEl.innerHTML = rows.slice(0, 3)
+        .map((r, i) => `<div class="podium-spot p${i + 1} ${r.player ? 'you' : ''}"><span class="podium-medal" style="background:${medalColors[i]}">${i + 1}</span><span class="podium-name">${r.name}</span><span class="podium-num">#${r.number}</span></div>`)
         .join('');
+      resultsBody.innerHTML = rows
+        .map((r, i) => `<div class="result-row ${r.player ? 'you' : ''}"><span>${i + 1}</span><span class="tower-dot" style="background:${r.color}"></span><span class="rname">${r.name}</span><span>${r.time}</span></div>`)
+        .join('');
+      resultsStats.textContent = `Finished P${playerPos} · Started P12 · ${gained === 0 ? 'No places gained' : `${gained} place${gained === 1 ? '' : 's'} gained`}`;
       el('results-total').textContent = `Total time ${formatTime(totalTime)} · Best lap ${formatTime(bestLap)}`;
       resultsEl.classList.remove('hidden');
     },
