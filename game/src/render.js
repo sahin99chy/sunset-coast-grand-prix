@@ -422,8 +422,12 @@ function drawBridge(ctx, circuit, bridge) {
 }
 
 /** A grandstand with a roof strip and bobbing fans. Vertical stands run
- * along the east straight; horizontal ones over the main straight. */
-function drawGrandstand(ctx, g, time) {
+ * along the east straight; horizontal ones over the main straight. The
+ * crowd does a travelling wave along the stand (waveAmp 1 normally, 2.2
+ * when the leader is passing, so the stand roars as the field goes by);
+ * the wave position is a pure function of time, so a staged frame is
+ * deterministic. */
+function drawGrandstand(ctx, g, time, waveAmp = 1) {
   const rows = g.rows || 3;
   const cols = g.cols || 14;
   const vertical = !!g.vertical;
@@ -433,13 +437,22 @@ function drawGrandstand(ctx, g, time) {
   if (vertical) ctx.fillRect(g.x - 10, g.y - 6, 10, g.h + 12);
   else ctx.fillRect(g.x - 6, g.y - 10, g.w + 12, 10);
   const crowdColors = ['#f5b83d', '#e84a8a', '#19c2b8', '#f5f1e6', '#a8d420', '#ff8c1a', '#7a5cff'];
+  // The wave travels along the stand (across the columns for a horizontal
+  // stand, down the rows for a vertical one) and lifts the fans it passes.
+  const waveSpan = vertical ? rows : cols;
+  const wavePos = (time * 1.5) % waveSpan;
+  const waveLift = (along) => {
+    const d = Math.min(Math.abs(along - wavePos), Math.abs(along - wavePos + waveSpan), Math.abs(along - wavePos - waveSpan));
+    return waveAmp * 3 * Math.exp(-(d * d) / 6);
+  };
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const bob = Math.sin(time * 3 + col * 0.7 + row * 2.1) * 1.6;
+      const lift = waveLift(vertical ? row : col);
       ctx.fillStyle = crowdColors[(row * cols + col) % crowdColors.length];
       ctx.beginPath();
-      if (vertical) ctx.arc(g.x + 11 + row * 12 + bob, g.y + 14 + col * 20, 3.4, 0, Math.PI * 2);
-      else ctx.arc(g.x + 14 + col * 20, g.y + 11 + row * 12 + bob, 3.4, 0, Math.PI * 2);
+      if (vertical) ctx.arc(g.x + 11 + row * 12 + bob, g.y + 14 + col * 20 - lift, 3.4, 0, Math.PI * 2);
+      else ctx.arc(g.x + 14 + col * 20, g.y + 11 + row * 12 + bob - lift, 3.4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -595,6 +608,232 @@ function drawLighthouseBeam(ctx, decorations, time) {
   ctx.fill();
 }
 
+/** The ferris wheel on the infield by the main straight: a big rotating
+ * wheel seen from above as a rim, spokes and cabins, with a support
+ * under the hub. It turns slowly (0.15 rad/s), so the staged frames
+ * catch it at a fixed angle, and on lap 3 the cabins light up gold.
+ * Drawn with the scenery, before the cars, so the field races past it. */
+function drawFerrisWheel(ctx, decorations, time, lap) {
+  const w = decorations.ferrisWheel;
+  if (!w) return;
+  const rot = time * 0.15;
+  // Shadow on the grass, offset to the south-east.
+  ctx.fillStyle = 'rgba(20, 12, 4, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(w.x + 8, w.y + 10, w.r + 6, w.r * 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Support legs: a small A-frame under the hub.
+  ctx.strokeStyle = '#5a4632';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(w.x - 16, w.y + w.r * 0.7);
+  ctx.lineTo(w.x, w.y);
+  ctx.lineTo(w.x + 16, w.y + w.r * 0.7);
+  ctx.stroke();
+  // The rim, gold, with a thinner inner ring.
+  ctx.strokeStyle = '#e8b13c';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(232, 177, 60, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(w.x, w.y, w.r * 0.62, 0, Math.PI * 2);
+  ctx.stroke();
+  // Eight spokes and a cabin on each, turning with the wheel.
+  const cabinColors = ['#f5b83d', '#e84a8a', '#19c2b8', '#f5f1e6', '#a8d420', '#ff8c1a', '#7a5cff', '#2ee6a8'];
+  for (let i = 0; i < 8; i++) {
+    const a = rot + (i / 8) * Math.PI * 2;
+    const cx = w.x + Math.cos(a) * w.r;
+    const cy = w.y + Math.sin(a) * w.r;
+    ctx.strokeStyle = 'rgba(232, 177, 60, 0.8)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(w.x, w.y);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+    // The cabin: a coloured dot on the rim, glowing on lap 3.
+    if (lap >= 3) {
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, 12);
+      g.addColorStop(0, 'rgba(255, 220, 140, 0.8)');
+      g.addColorStop(1, 'rgba(255, 220, 140, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = cabinColors[i];
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20, 12, 4, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  // The hub.
+  ctx.fillStyle = '#e8b13c';
+  ctx.beginPath();
+  ctx.arc(w.x, w.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#17100a';
+  ctx.beginPath();
+  ctx.arc(w.x, w.y, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Trackside billboards: a dark board with a coloured border and the
+ * event name along the road, so they read from the racing line. Drawn
+ * with the scenery, before the cars. */
+function drawBillboards(ctx, decorations) {
+  for (const b of decorations.billboards || []) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle);
+    // Support posts behind the board.
+    ctx.strokeStyle = '#3a2a1a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-34, 22);
+    ctx.lineTo(-34, 30);
+    ctx.moveTo(34, 22);
+    ctx.lineTo(34, 30);
+    ctx.stroke();
+    // The board.
+    ctx.fillStyle = '#17100a';
+    ctx.fillRect(-52, -18, 104, 36);
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-52, -18, 104, 36);
+    ctx.fillStyle = b.color;
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.text, 0, 1);
+    ctx.restore();
+  }
+}
+
+/**
+ * Where the TV helicopter hovers: ahead of the player and to the infield
+ * side, so it is always in the frame the camera shows, with a gentle
+ * bob so it never looks glued to the car. A pure function of the player
+ * and the time, so a staged frozen frame is deterministic.
+ */
+export function heliPosition(player, circuit, time) {
+  const s = circuit.samples[player.nearestIndex];
+  const tx = s.tx;
+  const ty = s.ty;
+  const nx = s.nx;
+  const ny = s.ny;
+  const bobF = Math.sin(time * 0.5) * 25;
+  const bobN = Math.cos(time * 0.7) * 15;
+  const hx = player.x + tx * (260 + bobF) - nx * (180 + bobN);
+  const hy = player.y + ty * (260 + bobF) - ny * (180 + bobN);
+  return { x: hx, y: hy, heading: player.heading };
+}
+
+/** The TV helicopter, seen from above: a red body, a tail boom, a
+ * spinning rotor disc and a tail rotor. Big and bright, so it reads as
+ * the broadcast helicopter and not a speck: the body is red on the grass,
+ * the rotor disc is wide and visible. Drawn in the sky section, after
+ * the cars, with the blimp and the birds, so it reads as above the track. */
+function drawHelicopter(ctx, heli, time) {
+  if (!heli) return;
+  // A soft shadow on the ground below it.
+  ctx.fillStyle = 'rgba(20, 12, 4, 0.18)';
+  ctx.beginPath();
+  ctx.ellipse(heli.x + 14, heli.y + 16, 32, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(heli.x, heli.y);
+  ctx.rotate(heli.heading);
+  // The rotor disc, a visible blur, with two blades crossing it.
+  ctx.fillStyle = 'rgba(245, 241, 230, 0.18)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 38, 0, Math.PI * 2);
+  ctx.fill();
+  const ra = time * 20;
+  ctx.strokeStyle = 'rgba(20, 16, 12, 0.75)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-Math.cos(ra) * 38, -Math.sin(ra) * 38);
+  ctx.lineTo(Math.cos(ra) * 38, Math.sin(ra) * 38);
+  ctx.moveTo(-Math.cos(ra + Math.PI / 2) * 38, -Math.sin(ra + Math.PI / 2) * 38);
+  ctx.lineTo(Math.cos(ra + Math.PI / 2) * 38, Math.sin(ra + Math.PI / 2) * 38);
+  ctx.stroke();
+  // The tail boom, back from the body.
+  ctx.fillStyle = '#a83a2e';
+  ctx.fillRect(-40, -4, 24, 8);
+  // The tail rotor, a small spinning cross at the tail.
+  const ta = time * 26;
+  ctx.strokeStyle = 'rgba(20, 16, 12, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-40 - Math.cos(ta) * 7, -Math.sin(ta) * 7);
+  ctx.lineTo(-40 + Math.cos(ta) * 7, Math.sin(ta) * 7);
+  ctx.stroke();
+  // The body: a red ellipse with a white stripe and a light nose, so it
+  // pops against the grass and the road.
+  ctx.fillStyle = '#d84a3a';
+  ctx.beginPath();
+  ctx.ellipse(2, 0, 22, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f5f1e6';
+  ctx.fillRect(-10, -3, 24, 6);
+  ctx.fillStyle = '#9fd8e8';
+  ctx.beginPath();
+  ctx.ellipse(16, 0, 5, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Skids under the body.
+  ctx.strokeStyle = '#17100a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-8, -14);
+  ctx.lineTo(12, -14);
+  ctx.moveTo(-8, 14);
+  ctx.lineTo(12, 14);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The helicopter's searchlight on lap 3: a warm cone from the heli down
+ * to the player, and a bright pool where it lands. Strong enough to read
+ * through the lap-3 dusk. Drawn after the cars, with the lighthouse beam,
+ * so it reads as light over the scene. */
+function drawHeliSearchlight(ctx, heli, player) {
+  if (!heli) return;
+  const dx = player.x - heli.x;
+  const dy = player.y - heli.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const px = -uy;
+  const py = ux;
+  const len = Math.min(dist, 340);
+  const bx = heli.x + ux * len;
+  const by = heli.y + uy * len;
+  const w = Math.tan(0.16) * len;
+  const grad = ctx.createLinearGradient(heli.x, heli.y, bx, by);
+  grad.addColorStop(0, 'rgba(255, 230, 160, 0.32)');
+  grad.addColorStop(1, 'rgba(255, 230, 160, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(heli.x, heli.y);
+  ctx.lineTo(bx + px * w, by + py * w);
+  ctx.lineTo(bx - px * w, by - py * w);
+  ctx.closePath();
+  ctx.fill();
+  // The pool of light where the beam lands.
+  const pool = ctx.createRadialGradient(bx, by, 4, bx, by, 70);
+  pool.addColorStop(0, 'rgba(255, 230, 160, 0.28)');
+  pool.addColorStop(1, 'rgba(255, 230, 160, 0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath();
+  ctx.arc(bx, by, 70, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /**
  * Paint one frame. `view` is { player, rivals, skids, particles, shake,
  * time }. The camera sits on the player, turns with them, and pulls back a
@@ -615,6 +854,8 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   const zoom = smoothZoom;
   const shakeX = (Math.random() - 0.5) * view.shake;
   const shakeY = (Math.random() - 0.5) * view.shake;
+  // The TV helicopter, tracking the player from ahead and infield.
+  const heli = heliPosition(player, circuit, view.time);
 
   ctx.clearRect(0, 0, width, height);
   ctx.save();
@@ -659,6 +900,21 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.beginPath();
     ctx.arc(1900, sunY, 34, 0, Math.PI * 2);
     ctx.fill();
+    // A golden-hour lens flare: small ghosts stepping up-left from the
+    // sun and a thin horizontal streak through it.
+    const flare = [[-120, -60, 12, 0.16], [-240, -120, 8, 0.12], [-360, -180, 16, 0.09]];
+    for (const [fx, fy, fr, fa] of flare) {
+      ctx.fillStyle = `rgba(255, 200, 120, ${fa})`;
+      ctx.beginPath();
+      ctx.arc(1900 + fx, sunY + fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255, 200, 120, 0.14)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(1900 - 260, sunY);
+    ctx.lineTo(1900 + 260, sunY);
+    ctx.stroke();
   }
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.lineWidth = 2;
@@ -804,10 +1060,20 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.arc(t.x, t.y, t.r - 4, 0, Math.PI * 2);
     ctx.stroke();
   }
-  drawGrandstand(ctx, decorations.grandstand, view.time);
-  drawGrandstand(ctx, decorations.grandstand2, view.time);
+  // The crowd wave runs harder when the player is passing a stand: the
+  // amplitude is 2.2 within 70 samples of the stand, 1.0 otherwise.
+  const waveAmpFor = (g) => {
+    if (g.sampleIndex === undefined) return 1;
+    const d = Math.abs(player.nearestIndex - g.sampleIndex);
+    const wrap = Math.min(d, circuit.count - d);
+    return wrap <= 70 ? 2.2 : 1;
+  };
+  drawGrandstand(ctx, decorations.grandstand, view.time, waveAmpFor(decorations.grandstand));
+  drawGrandstand(ctx, decorations.grandstand2, view.time, waveAmpFor(decorations.grandstand2));
   for (const p of decorations.palms) drawPalm(ctx, p, view.time);
   drawLighthouse(ctx, decorations, view.time, view.lap || 1);
+  drawFerrisWheel(ctx, decorations, view.time, view.lap || 1);
+  drawBillboards(ctx, decorations);
 
   // Skid marks, fading.
   for (const s of view.skids) {
@@ -876,6 +1142,8 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
 
   // The lighthouse beam on lap 3, sweeping across the road.
   if ((view.lap || 1) >= 3) drawLighthouseBeam(ctx, decorations, view.time);
+  // The helicopter's searchlight on lap 3, shining down on the player.
+  if ((view.lap || 1) >= 3) drawHeliSearchlight(ctx, heli, player);
 
   // Drafting streaks: when the player is tucked behind a rival, wind
   // streaks in the gap say so without a word.
@@ -946,6 +1214,8 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.lineTo(bx + 8, by - flap);
     ctx.stroke();
   }
+  // The TV helicopter, above the track, following the action.
+  drawHelicopter(ctx, heli, view.time);
   // Fireworks on the final lap, over the sea and the main grandstand.
   if ((view.lap || 1) >= 3) drawFireworks(ctx, view.time);
   ctx.restore();
