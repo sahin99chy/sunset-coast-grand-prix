@@ -188,6 +188,8 @@ function frame(now) {
     time: now / 1000,
     braking: keys.down,
     boosting: game.player.boosting,
+    drafting: st.drafting,
+    draftTarget: st.draftTarget,
     features: game.features,
     lap: game.lap,
   }, game.circuit, game.decorations, window.innerWidth, window.innerHeight);
