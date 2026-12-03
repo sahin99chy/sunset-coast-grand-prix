@@ -316,6 +316,79 @@ function drawTunnel(ctx, circuit, tunnel) {
   }
 }
 
+/** The bridge lagoon: an inland water ellipse the east straight crosses.
+ * Drawn on the ground, before the road, so the road reads as a bridge
+ * deck over it. The shimmer strokes are clipped to the water, and they
+ * drift slowly with time, like the sea's waves. */
+function drawLagoon(ctx, bridge, time) {
+  const g = ctx.createRadialGradient(bridge.cx, bridge.cy, 20, bridge.cx, bridge.cy, Math.max(bridge.rx, bridge.ry));
+  g.addColorStop(0, '#2e7f8a');
+  g.addColorStop(1, '#1f5f6e');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(bridge.cx, bridge.cy, bridge.rx, bridge.ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(bridge.cx, bridge.cy, bridge.rx, bridge.ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const wx = bridge.cx - bridge.rx * 0.6 + i * (bridge.rx * 0.3) + ((time * 10 + i * 7) % 20);
+    const wy = bridge.cy - bridge.ry * 0.5 + (i % 3) * bridge.ry * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx + 14, wy - 4, wx + 28, wy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The bridge deck: railings along both road edges and support pillars
+ * beside the road, over the lagoon. Drawn after the road, before the
+ * cars, so the field drives over the deck and the pillars peek out at
+ * the sides. Render-only. */
+function drawBridge(ctx, circuit, bridge) {
+  const count = circuit.count;
+  // Railings: a gold line along each road edge through the stretch,
+  // with a post every 12 samples.
+  ctx.strokeStyle = '#e8b13c';
+  ctx.lineWidth = 4;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    for (let i = bridge.start; i <= bridge.end; i++) {
+      const s = circuit.samples[i % count];
+      const x = s.x + s.nx * side * (HALF_WIDTH + 6);
+      const y = s.y + s.ny * side * (HALF_WIDTH + 6);
+      if (i === bridge.start) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    for (let i = bridge.start; i <= bridge.end; i += 12) {
+      const s = circuit.samples[i % count];
+      const x = s.x + s.nx * side * (HALF_WIDTH + 6);
+      const y = s.y + s.ny * side * (HALF_WIDTH + 6);
+      ctx.fillStyle = '#8a6a1f';
+      ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    }
+  }
+  // Support pillars beside the road at three points along the deck.
+  for (const f of [0.25, 0.5, 0.75]) {
+    const idx = Math.floor(bridge.start + (bridge.end - bridge.start) * f);
+    const s = circuit.samples[idx % count];
+    const ang = Math.atan2(s.ty, s.tx);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s.x + s.nx * side * (HALF_WIDTH + 16), s.y + s.ny * side * (HALF_WIDTH + 16));
+      ctx.rotate(ang);
+      ctx.fillStyle = '#3a3f4a';
+      ctx.fillRect(-6, -11, 12, 22);
+      ctx.restore();
+    }
+  }
+}
+
 /** A grandstand with a roof strip and bobbing fans. Vertical stands run
  * along the east straight; horizontal ones over the main straight. */
 function drawGrandstand(ctx, g, time) {
@@ -338,12 +411,37 @@ function drawGrandstand(ctx, g, time) {
       ctx.fill();
     }
   }
+  // Flags on the roof strip, waving with the wind.
+  const flag = (fx, fy, color) => {
+    ctx.strokeStyle = '#3a2a1a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx, fy - 14);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    const wave = Math.sin(time * 4 + fx * 0.05) * 3;
+    ctx.moveTo(fx, fy - 14);
+    ctx.lineTo(fx + 12, fy - 11 + wave);
+    ctx.lineTo(fx, fy - 8);
+    ctx.closePath();
+    ctx.fill();
+  };
+  if (vertical) {
+    flag(g.x - 10, g.y + 8, '#f5b83d');
+    flag(g.x - 10, g.y + g.h - 8, '#e84a8a');
+  } else {
+    flag(g.x + 8, g.y - 10, '#f5b83d');
+    flag(g.x + g.w - 8, g.y - 10, '#19c2b8');
+  }
 }
 
-function drawPalm(ctx, palm) {
+function drawPalm(ctx, palm, time) {
   ctx.save();
   ctx.translate(palm.x, palm.y);
-  ctx.rotate(palm.lean);
+  // The fronds sway gently with the wind, so the grass is never still.
+  ctx.rotate(palm.lean + Math.sin(time * 0.8 + palm.x * 0.01) * 0.05);
   ctx.strokeStyle = '#7a5a34';
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
@@ -374,10 +472,19 @@ function drawPalm(ctx, palm) {
  * time }. The camera sits on the player, turns with them, and pulls back a
  * little as the speed rises.
  */
+
+// The camera zoom, smoothed so a boost punches the frame out instead of
+// snapping it. Staged shots pass snap: true and take the target at once,
+// so a frozen frame is framed exactly as intended.
+let smoothZoom = 0.86;
+
 export function renderWorld(ctx, view, circuit, decorations, width, height) {
   const player = view.player;
   const speed = Math.hypot(player.vx, player.vy);
-  const zoom = 0.86 - Math.min(0.2, speed * 0.00028);
+  const targetZoom = 0.86 - Math.min(0.2, speed * 0.00028) - (view.boosting ? 0.04 : 0);
+  if (view.snap) smoothZoom = targetZoom;
+  else smoothZoom += (targetZoom - smoothZoom) * 0.08;
+  const zoom = smoothZoom;
   const shakeX = (Math.random() - 0.5) * view.shake;
   const shakeY = (Math.random() - 0.5) * view.shake;
 
@@ -432,6 +539,19 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.beginPath();
     ctx.moveTo(wx, 1615 + (i % 3) * 34);
     ctx.quadraticCurveTo(wx + 30, 1608 + (i % 3) * 34, wx + 62, 1615 + (i % 3) * 34);
+    ctx.stroke();
+  }
+  // Sparkles on the sea, twinkling with time.
+  for (let i = 0; i < 8; i++) {
+    const sx = player.x - 1000 + i * 280 + ((i * 137) % 90);
+    const sy = 1600 + (i % 4) * 28;
+    const a = 0.25 + 0.3 * Math.sin(view.time * 2 + i * 1.7);
+    if (a <= 0.05) continue;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${a})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sx - 6, sy);
+    ctx.lineTo(sx + 6, sy);
     ctx.stroke();
   }
   for (const b of decorations.buoys) {
@@ -497,6 +617,9 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.restore();
   }
 
+  // The bridge lagoon, before the road, so the road reads as a deck.
+  if (view.features && view.features.bridge) drawLagoon(ctx, view.features.bridge, view.time);
+
   // The road: asphalt, edge lines, centre dashes.
   const pts = circuit.samples;
   ctx.lineJoin = 'round';
@@ -525,6 +648,7 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   if (view.features && view.features.tunnel) drawTunnel(ctx, circuit, view.features.tunnel);
   drawStartLine(ctx, circuit);
   drawGantry(ctx, circuit);
+  if (view.features && view.features.bridge) drawBridge(ctx, circuit, view.features.bridge);
   if ((view.lap || 1) >= 3) drawFloodlightPools(ctx, circuit, decorations, view.features);
   if (view.features) {
     drawBoostPads(ctx, circuit, view.features.boostPads);
@@ -554,7 +678,7 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   }
   drawGrandstand(ctx, decorations.grandstand, view.time);
   drawGrandstand(ctx, decorations.grandstand2, view.time);
-  for (const p of decorations.palms) drawPalm(ctx, p);
+  for (const p of decorations.palms) drawPalm(ctx, p, view.time);
 
   // Skid marks, fading.
   for (const s of view.skids) {
@@ -566,12 +690,22 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.stroke();
   }
 
-  // Particles: smoke puffs and sparks.
+  // Particles: smoke puffs, boost flames and sparks.
   for (const p of view.particles) {
     if (p.kind === 'smoke') {
       ctx.fillStyle = `rgba(225, 220, 210, ${0.5 * p.life})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r * (1.6 - p.life * 0.6), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'flame') {
+      const a = Math.min(1, p.life * 2);
+      const fg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      fg.addColorStop(0, `rgba(255, 240, 160, ${a})`);
+      fg.addColorStop(0.5, `rgba(255, 140, 40, ${a * 0.9})`);
+      fg.addColorStop(1, 'rgba(255, 80, 20, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.strokeStyle = `rgba(255, 200, 80, ${p.life})`;
@@ -640,6 +774,19 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.textBaseline = 'middle';
     ctx.fillText('SUNSET COAST', 0, 0);
     ctx.restore();
+  }
+  // Birds drifting across the sky, wings oscillating as they go.
+  for (const b of decorations.birds || []) {
+    const bx = 320 + (((b.x + view.time * b.speed - 320) % 2160) + 2160) % 2160;
+    const by = b.y + Math.sin(view.time * 2 + b.phase) * 8;
+    const flap = Math.sin(view.time * 6 + b.phase) * 4;
+    ctx.strokeStyle = 'rgba(40, 30, 20, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx - 8, by - flap);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bx + 8, by - flap);
+    ctx.stroke();
   }
   // Fireworks on the final lap, over the sea and the main grandstand.
   if ((view.lap || 1) >= 3) drawFireworks(ctx, view.time);
