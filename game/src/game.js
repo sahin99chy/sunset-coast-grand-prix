@@ -39,7 +39,7 @@ function writeBest(v) {
 
 /**
  * A fresh race: the circuit, the scenery, the player at the back of the
- * grid and three rivals ahead of them.
+ * grid and nine rivals ahead of them.
  */
 export function createGame() {
   const circuit = buildCircuit();
@@ -58,6 +58,7 @@ export function createGame() {
     lapTime: 0,
     lapTimes: [],
     bestLap: readBest(),
+    newBestLap: false,
     countdown: 0,
     countdownStep: -1,
     skids: [],
@@ -75,12 +76,15 @@ export function createGame() {
   return game;
 }
 
-/** Cars on the grid: rivals ahead, the player at the back. */
+/** Cars on the grid: rivals ahead, the player at the back. Spacing is 6
+ * samples so all ten cars sit on the main straight (v3's 8-sample spacing
+ * left the back rows on the Last Hairpin exit curve, where a car holding
+ * the throttle with no steering ran off the north edge). */
 function placeOnGrid(game) {
   const { circuit } = game;
   game.rivals = RIVALS.map((def, i) => createRival(circuit, def, i));
   const count = circuit.count;
-  const startIndex = (count - 8 - RIVALS.length * 8 + count) % count;
+  const startIndex = (count - 8 - RIVALS.length * 6 + count) % count;
   game.player = createCar(circuit, startIndex, -28);
   game.player.boostCd = 0;
   game.player.oilCd = 0;
@@ -152,6 +156,7 @@ export function startRace(game, audio) {
   game.raceTime = 0;
   game.lapTime = 0;
   game.lapTimes = [];
+  game.newBestLap = false;
   game.skids = [];
   game.particles = [];
   game.shake = 0;
@@ -176,7 +181,7 @@ export function raceOrder(game) {
   return entries;
 }
 
-/** The player's position, 1 to 8. */
+/** The player's position, 1 to 10. */
 export function playerPosition(game) {
   return raceOrder(game).findIndex((e) => e.player) + 1;
 }
@@ -268,6 +273,7 @@ export function updateGame(game, input, audio, dt) {
       }
       if (game.bestLap === null || game.lapTime < game.bestLap) {
         game.bestLap = game.lapTime;
+        game.newBestLap = true;
         writeBest(game.lapTime);
       }
       game.lapTime = 0;
@@ -364,7 +370,7 @@ export function hudState(game) {
     lapTime: game.lapTime,
     bestLap: game.bestLap,
     cars: order.map((e) => ({ x: e.car.x, y: e.car.y, color: e.color, player: e.player })),
-    order: order.map((e) => ({ name: e.name, number: e.number, color: e.color, player: e.player })),
+    order: order.map((e, i) => ({ name: e.name, number: e.number, color: e.color, player: e.player, gap: i === 0 ? null : Math.max(0, (order[i - 1].distance - e.distance) / 620) })),
     gapAhead,
     sector: game.currentSector,
     lastSector: game.lastSector,
