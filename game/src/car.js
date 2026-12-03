@@ -28,6 +28,7 @@ export function createCar(circuit, sampleIndex, lateralOffset = 0) {
     offTrack: false,
     scraping: false,
     onKerb: false,
+    slip: 0, // seconds of lost grip left after an oil slick
     nearestIndex: sampleIndex,
     distance: Math.abs(lateralOffset),
   };
@@ -58,7 +59,8 @@ export function updateCar(car, input, circuit, dt) {
   const speedRatio = clamp(absSpeed / CAR_TOP_SPEED, 0, 1);
 
   // Steering: full lock at parking speeds, a quarter of it flat out.
-  const steerMax = 0.55 - 0.41 * speedRatio;
+  // On oil the wheel goes light: half the lock and it answers slowly.
+  const steerMax = (0.55 - 0.41 * speedRatio) * (car.slip > 0 ? 0.45 : 1);
   const steerTarget = (input.left ? -1 : 0) + (input.right ? 1 : 0);
   const steerRate = input.handbrake ? 9 : 6;
   car.steer += clamp(steerTarget * steerMax - car.steer, -steerRate * dt, steerRate * dt);
@@ -94,9 +96,10 @@ export function updateCar(car, input, circuit, dt) {
   car.drifting = false;
   const lateral = -car.vx * fy + car.vy * fx;
   const hardTurn = Math.abs(car.steer) > 0.34 && absSpeed > 300;
-  if (hardTurn || (input.handbrake && absSpeed > 140)) {
+  if (hardTurn || (input.handbrake && absSpeed > 140) || car.slip > 0) {
     car.drifting = true;
   }
+  if (car.slip > 0) car.slip = Math.max(0, car.slip - dt);
   const grip = car.drifting ? 2.1 : 8.5;
   const keep = Math.exp(-grip * dt);
   const newLateral = lateral * keep;
