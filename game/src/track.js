@@ -132,7 +132,7 @@ export function checkpointIndices(circuit) {
 }
 
 /**
- * Track features: four boost pads (cyan chevrons, a burst of speed), three
+ * Track features: five boost pads (cyan chevrons, a burst of speed), three
  * oil slicks (lose grip for a moment) and a tunnel on the north straight.
  * Placed by lap fraction so they sit on the straights and corner exits,
  * never in a braking zone.
@@ -142,6 +142,7 @@ export function makeTrackFeatures(circuit) {
   return {
     boostPads: [
       { index: at(0.06), side: 0 }, // main straight, just past the line
+      { index: at(0.18), side: -18 }, // east straight, mid-straight
       { index: at(0.30), side: 0 }, // east straight, after turn 1
       { index: at(0.47), side: -18 }, // north straight, before the hairpin
       { index: at(0.90), side: 18 }, // main straight, after the Last Hairpin
@@ -217,11 +218,28 @@ export function makeDecorations(circuit) {
     });
   }
 
+  // Yachts out in the sea, bobbing gently. Placed after the clouds so the
+  // seeded order above (palms, buoys, clouds) never moves.
+  const yachts = [];
+  for (let i = 0; i < 4; i++) {
+    yachts.push({
+      x: 560 + next() * 1680,
+      y: 1612 + next() * 55,
+      size: 15 + next() * 9,
+      phase: next() * 6.28,
+    });
+  }
+
+  // The blimp, drifting over the infield like the clouds.
+  const blimp = { x: 1450, y: 820, r: 62, speed: 6 };
+
   return {
     palms,
     tires,
     buoys,
     clouds,
+    yachts,
+    blimp,
     grandstand: { x: 1080, y: 1312, w: 300, h: 46 },
     // Second stand on the east straight, by turn 1: 28 fans in 2 rows.
     grandstand2: { x: 2352, y: 640, w: 46, h: 300, vertical: true, rows: 2, cols: 14 },
