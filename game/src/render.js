@@ -156,6 +156,88 @@ function drawOilSlicks(ctx, circuit, slicks) {
     ctx.restore();
   }
 }
+/** The tunnel: a darker road tint, portal arches and hanging lights. The
+ * roof is a frame, never a cover, so the cars stay visible under it. */
+function drawTunnel(ctx, circuit, tunnel) {
+  const count = circuit.count;
+  const pts = circuit.samples;
+  // Darker asphalt under the roof, with the centre dashes kept.
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2a2e35';
+  ctx.lineWidth = TRACK_WIDTH;
+  ctx.beginPath();
+  for (let i = tunnel.start; i <= tunnel.end; i++) {
+    const s = pts[i % count];
+    if (i === tunnel.start) ctx.moveTo(s.x, s.y);
+    else ctx.lineTo(s.x, s.y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(245, 241, 230, 0.5)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([26, 30]);
+  ctx.beginPath();
+  for (let i = tunnel.start; i <= tunnel.end; i++) {
+    const s = pts[i % count];
+    if (i === tunnel.start) ctx.moveTo(s.x, s.y);
+    else ctx.lineTo(s.x, s.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Portal arches at both ends: posts at the road edges, a beam across.
+  // Drawn under the cars, so the field drives through the frame.
+  for (const idx of [tunnel.start, tunnel.end]) {
+    const s = pts[idx % count];
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(Math.atan2(s.ty, s.tx));
+    ctx.fillStyle = '#1c1e24';
+    ctx.fillRect(-6, -HALF_WIDTH - 8, 12, 16);
+    ctx.fillRect(-6, HALF_WIDTH - 8, 12, 16);
+    ctx.fillStyle = 'rgba(28, 30, 36, 0.75)';
+    ctx.fillRect(-6, -HALF_WIDTH - 8, 12, TRACK_WIDTH + 16);
+    ctx.fillStyle = '#e8b13c';
+    ctx.fillRect(-2, -HALF_WIDTH - 8, 4, TRACK_WIDTH + 16);
+    ctx.restore();
+  }
+  // Hanging lights down the middle of the roof.
+  for (let i = tunnel.start + 8; i < tunnel.end; i += 16) {
+    const s = pts[i % count];
+    ctx.fillStyle = 'rgba(255, 214, 130, 0.25)';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 214, 130, 0.95)';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** A grandstand with a roof strip and bobbing fans. Vertical stands run
+ * along the east straight; horizontal ones over the main straight. */
+function drawGrandstand(ctx, g, time) {
+  const rows = g.rows || 3;
+  const cols = g.cols || 14;
+  const vertical = !!g.vertical;
+  ctx.fillStyle = '#8a5a2e';
+  ctx.fillRect(g.x, g.y, g.w, g.h);
+  ctx.fillStyle = '#e8b13c';
+  if (vertical) ctx.fillRect(g.x - 10, g.y - 6, 10, g.h + 12);
+  else ctx.fillRect(g.x - 6, g.y - 10, g.w + 12, 10);
+  const crowdColors = ['#f5b83d', '#e84a8a', '#19c2b8', '#f5f1e6', '#a8d420', '#ff8c1a', '#7a5cff'];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const bob = Math.sin(time * 3 + col * 0.7 + row * 2.1) * 1.6;
+      ctx.fillStyle = crowdColors[(row * cols + col) % crowdColors.length];
+      ctx.beginPath();
+      if (vertical) ctx.arc(g.x + 11 + row * 12 + bob, g.y + 14 + col * 20, 3.4, 0, Math.PI * 2);
+      else ctx.arc(g.x + 14 + col * 20, g.y + 11 + row * 12 + bob, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawPalm(ctx, palm) {
   ctx.save();
   ctx.translate(palm.x, palm.y);
@@ -266,6 +348,7 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
   ctx.setLineDash([]);
 
   drawKerbs(ctx, circuit);
+  if (view.features && view.features.tunnel) drawTunnel(ctx, circuit, view.features.tunnel);
   drawStartLine(ctx, circuit);
   if (view.features) {
     drawBoostPads(ctx, circuit, view.features.boostPads);
@@ -293,22 +376,8 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     ctx.arc(t.x, t.y, t.r - 4, 0, Math.PI * 2);
     ctx.stroke();
   }
-  const g = decorations.grandstand;
-  ctx.fillStyle = '#8a5a2e';
-  ctx.fillRect(g.x, g.y, g.w, g.h);
-  ctx.fillStyle = '#e8b13c';
-  ctx.fillRect(g.x - 6, g.y - 10, g.w + 12, 10);
-  // The crowd: rows of fans in team colours, bobbing as the cars go past.
-  const crowdColors = ['#f5b83d', '#e84a8a', '#19c2b8', '#f5f1e6', '#a8d420', '#ff8c1a', '#7a5cff'];
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 14; col++) {
-      const bob = Math.sin(view.time * 3 + col * 0.7 + row * 2.1) * 1.6;
-      ctx.fillStyle = crowdColors[(row * 14 + col) % crowdColors.length];
-      ctx.beginPath();
-      ctx.arc(g.x + 14 + col * 20, g.y + 11 + row * 12 + bob, 3.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  drawGrandstand(ctx, decorations.grandstand, view.time);
+  drawGrandstand(ctx, decorations.grandstand2, view.time);
   for (const p of decorations.palms) drawPalm(ctx, p);
 
   // Skid marks, fading.
@@ -343,6 +412,28 @@ export function renderWorld(ctx, view, circuit, decorations, width, height) {
     drawCar(ctx, r.car, r.color, r.dark, r.number, r.braking);
   }
   drawCar(ctx, player, '#f5b83d', '#8a6a1f', 1, view.braking);
+
+  // Lap 3 headlights: a soft glow cone ahead of every car as dusk falls.
+  if ((view.lap || 1) >= 3) {
+    const field = [...view.rivals.map((r) => r.car), player];
+    for (const c of field) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.heading);
+      const beam = ctx.createLinearGradient(20, 0, 110, 0);
+      beam.addColorStop(0, 'rgba(255, 230, 150, 0.16)');
+      beam.addColorStop(1, 'rgba(255, 230, 150, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(18, -8);
+      ctx.lineTo(110, -34);
+      ctx.lineTo(110, 34);
+      ctx.lineTo(18, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 
   // Clouds drifting high above the circuit.
   for (const c of decorations.clouds) {
